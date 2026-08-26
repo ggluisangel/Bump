@@ -1,0 +1,6 @@
+{
+  "name": "Lovvi",
+  "description": "Aplicación de citas y chat global Lovvi con mapa interactivo, sistema de likes, descubrimiento de perfiles y mensajería inteligente.",
+  "requestFramePermissions": ["camera", "microphone", "geolocation"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
