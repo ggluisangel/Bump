@@ -1,0 +1,26 @@
+{
+  "name": "lovvi-backend",
+  "version": "2.0.0",
+  "description": "Lovvi Dating App - Production REST API Backend with PostgreSQL",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "db:init": "node -e \"require('./db/index.js').initializeSchema()\""
+  },
+  "keywords": [
+    "dating",
+    "postgresql",
+    "rest-api",
+    "nodejs",
+    "express"
+  ],
+  "author": "Lovvi App",
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2",
+    "pg": "^8.11.5",
+    "dotenv": "^16.4.5"
+  }
+}

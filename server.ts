@@ -9,11 +9,22 @@ dotenv.config();
 
 const app = express();
 const PORT = 3000;
-const REMOTE_BACKEND = process.env.REMOTE_BACKEND || "http://18.188.208.45:9000";
+const REMOTE_BACKEND = (process.env.REMOTE_BACKEND || process.env.BACKEND_URL || "http://18.188.208.45:9000").replace(/\/+$/, "");
 
 // Support up to 15mb payload for photo uploads and rich JSON payloads
 app.use(express.json({ limit: "15mb" }));
 app.use(express.urlencoded({ extended: true, limit: "15mb" }));
+
+// Enable CORS for direct client interactions
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "*");
+  res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS, PATCH");
+  res.header("Access-Control-Allow-Headers", "Origin, X-Requested-With, Content-Type, Accept, Authorization, x-user-email, x-admin-email, x-admin-user-id");
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(200);
+  }
+  next();
+});
 
 // ----------------------------------------------------
 // DATABASE PERSISTENCE (data/lovvi-db.json)
@@ -52,7 +63,7 @@ interface DBUser {
 interface DBAccount {
   userId: string;
   email: string;
-  passwordHash: string; // Stored plain/base64 for simple portable storage
+  passwordHash: string;
   token: string;
   createdAt: string;
 }
@@ -123,141 +134,6 @@ interface LovviDatabase {
   activeBoostUntil: string | null;
 }
 
-// Initial seed profiles
-const defaultInitialUsers: DBUser[] = [
-  {
-    id: "user_marian",
-    name: "Marian",
-    email: "marian@lovvi.app",
-    age: 26,
-    gender: "Mujer",
-    city: "La Habana",
-    country: "Cuba",
-    countryCode: "CU",
-    flagEmoji: "🇨🇺",
-    occupation: "Diseñadora Visual",
-    bio: "Amante de la salsa, la playa y conocer personas de todo el mundo 🌴☀️",
-    photos: [
-      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1524504388940-b1c1722653e1?w=800&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800&auto=format&fit=crop&q=80"
-    ],
-    interests: ["🏖️ Playas", "☕ Cafés", "💃 Salsa", "✈️ Viajes", "📸 Fotografía"],
-    relationshipGoal: "Tener una relación",
-    latitude: 23.1136,
-    longitude: -82.3666,
-    verified: true,
-    height: "168 cm",
-    zodiac: "Géminis",
-    languages: ["Español", "Inglés"],
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "steve_43",
-    name: "Steve",
-    email: "steve@lovvi.app",
-    age: 43,
-    gender: "Hombre",
-    city: "Miami, Florida",
-    country: "Estados Unidos",
-    countryCode: "US",
-    flagEmoji: "🇺🇸",
-    occupation: "Arquitecto Principal",
-    bio: "Arquitecto en Miami. Disfruto de paseos en bote los fines de semana, la buena comida y conversaciones profundas sobre el futuro.",
-    photos: [
-      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=800&auto=format&fit=crop&q=80"
-    ],
-    interests: ["🛥️ Botes", "🍷 Vino", "🏛️ Arquitectura", "🎾 Tenis", "✈️ Viajes"],
-    relationshipGoal: "Tener una relación",
-    latitude: 25.7617,
-    longitude: -80.1918,
-    verified: true,
-    height: "185 cm",
-    zodiac: "Tauro",
-    languages: ["Inglés", "Español"],
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "michael_38",
-    name: "Michael",
-    email: "michael@lovvi.app",
-    age: 38,
-    gender: "Hombre",
-    city: "Toronto",
-    country: "Canadá",
-    countryCode: "CA",
-    flagEmoji: "🇨🇦",
-    occupation: "Director Creativo",
-    bio: "Creativo viviendo entre Toronto y el Caribe. Amante de la buena música, el cine independiente y los cafés de especialidad.",
-    photos: [
-      "https://images.unsplash.com/photo-1539571696357-5a69c17a67c6?w=800&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=800&auto=format&fit=crop&q=80"
-    ],
-    interests: ["☕ Cafés", "🎨 Arte", "🎬 Cine", "🚴 Ciclismo", "🎸 Música"],
-    relationshipGoal: "Matrimonio",
-    latitude: 43.6532,
-    longitude: -79.3832,
-    verified: true,
-    height: "182 cm",
-    zodiac: "Libra",
-    languages: ["Inglés", "Francés"],
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "carlos_34",
-    name: "Carlos",
-    email: "carlos@lovvi.app",
-    age: 34,
-    gender: "Hombre",
-    city: "Medellín",
-    country: "Colombia",
-    countryCode: "CO",
-    flagEmoji: "🇨🇴",
-    occupation: "Ingeniero de Software",
-    bio: "Nomad digital de Medellín. Me apasiona la tecnología, el senderismo en la naturaleza y cocinar para gente especial.",
-    photos: [
-      "https://images.unsplash.com/photo-1522075469751-3a6694fb2f61?w=800&auto=format&fit=crop&q=80",
-      "https://images.unsplash.com/photo-1492562080023-ab3db95bfbce?w=800&auto=format&fit=crop&q=80"
-    ],
-    interests: ["💻 Tech", "🏕️ Senderismo", "🍳 Cocina", "🏃 Running"],
-    relationshipGoal: "Tener una relación",
-    latitude: 6.2442,
-    longitude: -75.5812,
-    verified: true,
-    height: "178 cm",
-    zodiac: "Aries",
-    languages: ["Español", "Inglés"],
-    createdAt: new Date().toISOString()
-  },
-  {
-    id: "david_40",
-    name: "David",
-    email: "david@lovvi.app",
-    age: 40,
-    gender: "Hombre",
-    city: "Madrid",
-    country: "España",
-    countryCode: "ES",
-    flagEmoji: "🇪🇸",
-    occupation: "Chef & Sommelier",
-    bio: "Chef en Madrid buscando compañera de aventuras y viajes gastronómicos.",
-    photos: [
-      "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=800&auto=format&fit=crop&q=80"
-    ],
-    interests: ["🍷 Vino", "🥘 Gastronomía", "✈️ Viajes", "📚 Libros"],
-    relationshipGoal: "Conocer gente",
-    latitude: 40.4168,
-    longitude: -3.7038,
-    verified: true,
-    height: "180 cm",
-    zodiac: "Sagitario",
-    languages: ["Español", "Inglés", "Italiano"],
-    createdAt: new Date().toISOString()
-  }
-];
-
 function loadDB(): LovviDatabase {
   try {
     if (!fs.existsSync(DB_DIR)) {
@@ -268,120 +144,18 @@ function loadDB(): LovviDatabase {
       return JSON.parse(data);
     }
   } catch (err) {
-    console.error("Error reading database file, resetting to default:", err);
+    console.error("Error reading database file:", err);
   }
 
-  // Initial Seed DB
   const defaultDB: LovviDatabase = {
-    accounts: [
-      {
-        userId: "user_marian",
-        email: "marian@lovvi.app",
-        passwordHash: "lovvi123",
-        token: "token_marian_12345",
-        createdAt: new Date().toISOString()
-      },
-      {
-        userId: "admin_root",
-        email: "admin@lovvi.app",
-        passwordHash: "admin123",
-        token: "token_admin_root_9999",
-        createdAt: new Date().toISOString()
-      }
-    ],
-    users: defaultInitialUsers,
-    likes: [
-      {
-        id: "like_seed_1",
-        userId: "steve_43",
-        targetId: "user_marian",
-        direction: "right",
-        isSuperLike: true,
-        createdAt: new Date(Date.now() - 3600000 * 2).toISOString()
-      },
-      {
-        id: "like_seed_2",
-        userId: "michael_38",
-        targetId: "user_marian",
-        direction: "right",
-        isSuperLike: false,
-        createdAt: new Date(Date.now() - 3600000 * 6).toISOString()
-      }
-    ],
-    matches: [
-      {
-        id: "match_steve_marian",
-        users: ["user_marian", "steve_43"],
-        createdAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-        isSuperMatch: true
-      },
-      {
-        id: "match_michael_marian",
-        users: ["user_marian", "michael_38"],
-        createdAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-        isSuperMatch: false
-      }
-    ],
-    conversations: [
-      {
-        id: "chat_steve",
-        participants: ["user_marian", "steve_43"],
-        matchedAt: new Date(Date.now() - 3600000 * 4).toISOString(),
-        unread: false,
-        unreadCount: 0,
-        isSuperMatch: true,
-        lastMessage: "¡Hola Marian! ¿Cómo va tu día? Me encantó tu foto en la playa 🌊",
-        lastMessageTime: "Hace 10 min",
-        messages: [
-          {
-            id: "msg_1",
-            senderId: "steve_43",
-            senderName: "Steve",
-            text: "¡Hola Marian! ¿Cómo va tu día? Me encantó tu foto en la playa 🌊",
-            timestamp: "10:14 AM",
-            isMine: false,
-            status: "delivered"
-          }
-        ]
-      },
-      {
-        id: "chat_michael",
-        participants: ["user_marian", "michael_38"],
-        matchedAt: new Date(Date.now() - 3600000 * 8).toISOString(),
-        unread: true,
-        unreadCount: 1,
-        isSuperMatch: false,
-        lastMessage: "¡Hola! Vi que te encanta el café, ¿cuál es tu favorito?",
-        lastMessageTime: "Hace 45 min",
-        messages: [
-          {
-            id: "msg_m_1",
-            senderId: "michael_38",
-            senderName: "Michael",
-            text: "¡Hola! Vi que te encanta el café, ¿cuál es tu favorito?",
-            timestamp: "09:30 AM",
-            isMine: false,
-            status: "delivered"
-          }
-        ]
-      }
-    ],
+    accounts: [],
+    users: [],
+    likes: [],
+    matches: [],
+    conversations: [],
     reports: [],
-    visits: [
-      {
-        id: "v_1",
-        visitorId: "steve_43",
-        visitedId: "user_marian",
-        createdAt: new Date().toISOString()
-      },
-      {
-        id: "v_2",
-        visitorId: "carlos_34",
-        visitedId: "user_marian",
-        createdAt: new Date().toISOString()
-      }
-    ],
-    activeBoostUntil: null
+    visits: [],
+    activeBoostUntil: null,
   };
 
   saveDB(defaultDB);
@@ -402,7 +176,7 @@ function saveDB(data: LovviDatabase) {
 // Haversine Distance Calculation in Kilometers
 function calculateDistanceKm(lat1?: number, lon1?: number, lat2?: number, lon2?: number): number {
   if (lat1 === undefined || lon1 === undefined || lat2 === undefined || lon2 === undefined) {
-    return Math.floor(Math.random() * 80) + 5;
+    return 0;
   }
   const R = 6371; // Earth's radius in km
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -436,8 +210,7 @@ function getAuthUser(req: express.Request, db: LovviDatabase): DBUser | null {
     if (user) return user;
   }
 
-  // Fallback to Marian if test request
-  return db.users.find((u) => u.id === "user_marian") || db.users[0] || null;
+  return null;
 }
 
 // Lazy Gemini Client
@@ -455,6 +228,56 @@ function getAIClient(): GoogleGenAI | null {
 }
 
 // ====================================================
+// PROXY-FIRST MIDDLEWARE TO REAL REMOTE BACKEND
+// ====================================================
+app.use("/api", async (req, res, next) => {
+  // Let AI chat assistant endpoints be handled locally
+  if (req.path.startsWith("/chat/ai-reply") || req.path.startsWith("/chat/icebreaker")) {
+    return next();
+  }
+
+  const targetUrl = `${REMOTE_BACKEND}${req.originalUrl}`;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 1200);
+
+  try {
+    const headers: Record<string, string> = {};
+    if (req.headers["content-type"]) headers["Content-Type"] = req.headers["content-type"] as string;
+    if (req.headers.authorization) headers["Authorization"] = req.headers.authorization;
+    if (req.headers["x-admin-email"]) headers["x-admin-email"] = req.headers["x-admin-email"] as string;
+    if (req.headers["x-admin-user-id"]) headers["x-admin-user-id"] = req.headers["x-admin-user-id"] as string;
+    if (req.headers["x-user-email"]) headers["x-user-email"] = req.headers["x-user-email"] as string;
+
+    const fetchOptions: RequestInit = {
+      method: req.method,
+      headers,
+      signal: controller.signal,
+    };
+
+    if (req.method !== "GET" && req.method !== "HEAD" && req.body && Object.keys(req.body).length > 0) {
+      fetchOptions.body = JSON.stringify(req.body);
+    }
+
+    const response = await fetch(targetUrl, fetchOptions);
+    clearTimeout(timeout);
+
+    // If remote backend responded, forward its real status & data immediately
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const data = await response.json();
+      return res.status(response.status).json(data);
+    } else {
+      const text = await response.text();
+      return res.status(response.status).send(text);
+    }
+  } catch {
+    clearTimeout(timeout);
+    // Remote backend not reachable or timed out, proceed to local persistence
+    return next();
+  }
+});
+
+// ====================================================
 // AUTH ROUTES (/api/auth/*)
 // ====================================================
 
@@ -468,6 +291,9 @@ app.post("/api/auth/register", (req, res) => {
       age,
       gender,
       city,
+      country,
+      countryCode,
+      flagEmoji,
       occupation,
       bio,
       photos,
@@ -477,7 +303,6 @@ app.post("/api/auth/register", (req, res) => {
       longitude,
     } = req.body;
 
-    // Validation
     if (!email || !password || !name) {
       return res.status(400).json({ success: false, message: "Nombre, correo y contraseña son obligatorios." });
     }
@@ -499,56 +324,50 @@ app.post("/api/auth/register", (req, res) => {
     const userId = `user_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
     const token = `lovvi_tok_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
 
-    const newUser: DBUser = {
-      id: userId,
-      name: name.trim(),
-      email: email.trim().toLowerCase(),
-      age: Number(age) || 24,
-      gender: gender || "Mujer",
-      city: city || "La Habana",
-      country: "Cuba",
-      countryCode: "CU",
-      flagEmoji: "🇨🇺",
-      occupation: occupation || "Creativo(a)",
-      bio: bio || "Hola! Estoy usando Lovvi para conectar con personas auténticas ❤️",
-      photos: Array.isArray(photos) && photos.length > 0
-        ? photos
-        : ["https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80"],
-      interests: Array.isArray(interests) && interests.length > 0 ? interests : ["☕ Cafés", "✈️ Viajes", "📸 Fotografía"],
-      relationshipGoal: relationshipGoal || "Tener una relación",
-      latitude: latitude !== undefined ? Number(latitude) : 23.1136,
-      longitude: longitude !== undefined ? Number(longitude) : -82.3666,
-      verified: false,
-      likesCount: 0,
-      boostsCount: 1,
-      isGold: false,
-      height: "170 cm",
-      zodiac: "Leo",
-      languages: ["Español"],
-      createdAt: new Date().toISOString(),
-    };
-
     const newAccount: DBAccount = {
       userId,
-      email: email.trim().toLowerCase(),
+      email: email.toLowerCase().trim(),
       passwordHash: password,
       token,
       createdAt: new Date().toISOString(),
     };
 
-    db.users.push(newUser);
+    const newUser: DBUser = {
+      id: userId,
+      name: name.trim(),
+      email: email.toLowerCase().trim(),
+      age: Number(age) || 24,
+      gender: gender || "No especificado",
+      city: city || "La Habana",
+      country: country || "Cuba",
+      countryCode: countryCode || "CU",
+      flagEmoji: flagEmoji || "🇨🇺",
+      occupation: occupation || "",
+      bio: bio || "",
+      photos: Array.isArray(photos) && photos.length > 0 ? photos : [],
+      interests: Array.isArray(interests) ? interests : [],
+      relationshipGoal: relationshipGoal || "Conocer personas",
+      latitude: typeof latitude === "number" ? latitude : 23.1136,
+      longitude: typeof longitude === "number" ? longitude : -82.3666,
+      verified: false,
+      likesCount: 0,
+      boostsCount: 0,
+      isGold: false,
+      createdAt: new Date().toISOString(),
+    };
+
     db.accounts.push(newAccount);
+    db.users.push(newUser);
     saveDB(db);
 
     return res.status(201).json({
       success: true,
-      message: "¡Bienvenido(a) a Lovvi! Cuenta creada exitosamente.",
+      message: "Usuario registrado con éxito.",
       token,
       user: newUser,
     });
   } catch (error: any) {
-    console.error("Register error:", error);
-    return res.status(500).json({ success: false, message: "Error interno al registrar usuario.", error: error.message });
+    return res.status(500).json({ success: false, message: "Error al registrar el usuario.", error: error?.message });
   }
 });
 
@@ -557,30 +376,36 @@ app.post("/api/auth/login", (req, res) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
-      return res.status(400).json({ success: false, message: "Ingresa correo y contraseña." });
+      return res.status(400).json({ success: false, message: "Correo y contraseña requeridos." });
     }
 
     const db = loadDB();
     const account = db.accounts.find(
-      (a) => a.email.toLowerCase() === email.trim().toLowerCase() && a.passwordHash === password
+      (a) => a.email.toLowerCase() === email.toLowerCase().trim() && a.passwordHash === password
     );
 
     if (!account) {
-      return res.status(401).json({ success: false, message: "Correo o contraseña incorrectos." });
+      return res.status(401).json({ success: false, message: "Credenciales inválidas o cuenta inexistente." });
     }
 
-    let user = db.users.find((u) => u.id === account.userId);
+    const user = db.users.find((u) => u.id === account.userId);
     if (!user) {
       return res.status(404).json({ success: false, message: "Perfil de usuario no encontrado." });
     }
 
+    // Refresh token
+    const token = `lovvi_tok_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+    account.token = token;
+    saveDB(db);
+
     return res.json({
       success: true,
-      token: account.token,
+      message: "Inicio de sesión exitoso.",
+      token,
       user,
     });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: "Error al iniciar sesión." });
+  } catch (error: any) {
+    return res.status(500).json({ success: false, message: "Error durante el inicio de sesión.", error: error?.message });
   }
 });
 
@@ -589,57 +414,9 @@ app.get("/api/auth/me", (req, res) => {
   const db = loadDB();
   const user = getAuthUser(req, db);
   if (!user) {
-    return res.status(401).json({ success: false, message: "No autenticado" });
+    return res.status(401).json({ success: false, message: "No autenticado." });
   }
   return res.json({ success: true, user });
-});
-
-// PUT /api/users/profile
-app.put("/api/users/profile", (req, res) => {
-  try {
-    const db = loadDB();
-    const user = getAuthUser(req, db);
-    if (!user) {
-      return res.status(401).json({ success: false, message: "No autenticado" });
-    }
-
-    const { name, bio, occupation, city, photos, interests, relationshipGoal, age, height, zodiac, languages } = req.body;
-
-    const userIndex = db.users.findIndex((u) => u.id === user.id);
-    if (userIndex === -1) {
-      return res.status(404).json({ success: false, message: "Usuario no encontrado" });
-    }
-
-    if (name) db.users[userIndex].name = name;
-    if (bio !== undefined) db.users[userIndex].bio = bio;
-    if (occupation !== undefined) db.users[userIndex].occupation = occupation;
-    if (city) db.users[userIndex].city = city;
-    if (Array.isArray(photos) && photos.length > 0) db.users[userIndex].photos = photos;
-    if (Array.isArray(interests)) db.users[userIndex].interests = interests;
-    if (relationshipGoal) db.users[userIndex].relationshipGoal = relationshipGoal;
-    if (age) db.users[userIndex].age = Number(age);
-    if (height) db.users[userIndex].height = height;
-    if (zodiac) db.users[userIndex].zodiac = zodiac;
-    if (languages) db.users[userIndex].languages = languages;
-
-    saveDB(db);
-
-    return res.json({
-      success: true,
-      user: db.users[userIndex],
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, message: "Error al actualizar perfil" });
-  }
-});
-
-// POST /api/auth/reset-password
-app.post("/api/auth/reset-password", (req, res) => {
-  const { email } = req.body;
-  return res.json({
-    success: true,
-    message: `Se ha enviado un enlace de recuperación al correo ${email || "especificado"}.`,
-  });
 });
 
 // POST /api/auth/logout
@@ -647,306 +424,262 @@ app.post("/api/auth/logout", (req, res) => {
   return res.json({ success: true, message: "Sesión cerrada correctamente." });
 });
 
-// ====================================================
-// DISCOVER & USERS (/api/discover, /api/users/*)
-// ====================================================
-
-// GET /api/discover
-app.get("/api/discover", (req, res) => {
-  try {
-    const db = loadDB();
-    const currentUser = getAuthUser(req, db);
-    const currentId = currentUser?.id || "";
-
-    const userLat = currentUser?.latitude || 23.1136;
-    const userLng = currentUser?.longitude || -82.3666;
-
-    // Filter out banned users and the current user
-    const availableProfiles = db.users
-      .filter((u) => u.id !== currentId && !u.bannedFromDiscover)
-      .map((u) => {
-        const distance = calculateDistanceKm(userLat, userLng, u.latitude, u.longitude);
-        const hasLikedCurrentUser = db.likes.some((l) => l.userId === u.id && l.targetId === currentId && (l.direction === 'right' || l.direction === 'up'));
-
-        return {
-          id: u.id,
-          name: u.name,
-          age: u.age,
-          country: u.country || "Internacional",
-          countryCode: u.countryCode || "INT",
-          flagEmoji: u.flagEmoji || "🌎",
-          city: u.city,
-          distanceKm: distance,
-          verified: Boolean(u.verified),
-          intent: u.relationshipGoal || "Tener una relación",
-          intentIcon: u.relationshipGoal?.includes("Matrimonio") ? "💍" : "❤️",
-          photos: u.photos || [],
-          bio: u.bio,
-          interests: u.interests || [],
-          languages: u.languages || ["Español"],
-          job: u.occupation || "Profesional",
-          height: u.height || "175 cm",
-          zodiac: u.zodiac || "Aries",
-          online: true,
-          hasLikedYou: hasLikedCurrentUser,
-          isLikedByYou: false,
-          lat: u.latitude,
-          lng: u.longitude,
-          latitude: u.latitude,
-          longitude: u.longitude,
-        };
-      });
-
-    return res.json({
-      profiles: availableProfiles,
-      total: availableProfiles.length,
-    });
-  } catch (err: any) {
-    console.error("Discover error:", err);
-    return res.status(500).json({ profiles: [], total: 0 });
+// POST /api/auth/reset-password
+app.post("/api/auth/reset-password", (req, res) => {
+  const { email } = req.body;
+  if (!email) {
+    return res.status(400).json({ success: false, message: "Correo requerido." });
   }
+  return res.json({
+    success: true,
+    message: `Si existe una cuenta asociada a ${email}, recibirás instrucciones para restablecer tu contraseña.`,
+  });
+});
+
+// ====================================================
+// USERS & PROFILE ROUTES (/api/users/*)
+// ====================================================
+
+// GET /api/users/profile
+app.get("/api/users/profile", (req, res) => {
+  const db = loadDB();
+  const user = getAuthUser(req, db);
+  if (!user) {
+    return res.status(401).json({ success: false, message: "No autenticado." });
+  }
+  return res.json({ success: true, profile: user });
+});
+
+// PUT /api/users/profile
+app.put("/api/users/profile", (req, res) => {
+  const db = loadDB();
+  const user = getAuthUser(req, db);
+  if (!user) {
+    return res.status(401).json({ success: false, message: "No autenticado." });
+  }
+
+  const updates = req.body;
+  Object.assign(user, updates);
+  saveDB(db);
+
+  return res.json({ success: true, message: "Perfil actualizado.", profile: user });
 });
 
 // POST /api/users/report
 app.post("/api/users/report", (req, res) => {
   const { reportedUserId, reason } = req.body;
   const db = loadDB();
-  const currentUser = getAuthUser(req, db);
+  const authUser = getAuthUser(req, db);
 
-  const report: DBReport = {
-    id: `rep_${Date.now()}`,
-    reporterUserId: currentUser?.id || "anonymous",
-    reportedUserId,
+  const newReport: DBReport = {
+    id: `report_${Date.now()}`,
+    reporterUserId: authUser?.id || "anonymous",
+    reportedUserId: reportedUserId || "unknown",
     reason: reason || "Conducta inapropiada",
     status: "pending",
     createdAt: new Date().toISOString(),
   };
 
-  db.reports.push(report);
+  db.reports.push(newReport);
   saveDB(db);
 
-  return res.json({ success: true, report });
+  return res.json({ success: true, message: "Reporte recibido. El equipo de moderación lo revisará." });
 });
 
 // ====================================================
-// FEATURES (/api/features/*)
+// DISCOVERY ROUTE (/api/discover)
+// ====================================================
+app.get("/api/discover", (req, res) => {
+  const db = loadDB();
+  const authUser = getAuthUser(req, db);
+
+  // Return ONLY real users stored in the database, excluding current user and banned profiles
+  const profiles = db.users
+    .filter((u) => !u.bannedFromDiscover && (!authUser || u.id !== authUser.id))
+    .map((u) => {
+      const distance = authUser
+        ? calculateDistanceKm(authUser.latitude, authUser.longitude, u.latitude, u.longitude)
+        : 0;
+
+      return {
+        id: u.id,
+        name: u.name,
+        age: u.age,
+        country: u.country || "",
+        countryCode: u.countryCode || "",
+        flagEmoji: u.flagEmoji || "🌐",
+        city: u.city || "",
+        distanceKm: distance,
+        verified: Boolean(u.verified),
+        intent: u.relationshipGoal || "Conocer personas",
+        intentIcon: u.relationshipGoal === "Matrimonio" ? "💍" : u.relationshipGoal === "Tener una relación" ? "❤️" : "💬",
+        photos: u.photos || [],
+        bio: u.bio || "",
+        interests: u.interests || [],
+        languages: u.languages || ["Español"],
+        job: u.occupation || "",
+        height: u.height || "",
+        zodiac: u.zodiac || "",
+        online: true,
+        lat: u.latitude,
+        lng: u.longitude,
+      };
+    });
+
+  return res.json({
+    success: true,
+    count: profiles.length,
+    profiles,
+  });
+});
+
+// ====================================================
+// FEATURES & SWIPES (/api/features/*)
 // ====================================================
 
 // POST /api/features/swipe
 app.post("/api/features/swipe", (req, res) => {
-  try {
-    const { targetId, direction } = req.body; // 'left' | 'right' | 'up'
-    const db = loadDB();
-    const currentUser = getAuthUser(req, db);
-    const userId = currentUser?.id || "user_marian";
-
-    const isSuperLike = direction === "up";
-    const isLike = direction === "right" || direction === "up";
-
-    const newLike: DBLikeRecord = {
-      id: `like_${Date.now()}`,
-      userId,
-      targetId,
-      direction,
-      isSuperLike,
-      createdAt: new Date().toISOString(),
-    };
-    db.likes.push(newLike);
-
-    let isMatch = false;
-
-    if (isLike) {
-      // Check if target already liked current user
-      const reciprocalLike = db.likes.find(
-        (l) => l.userId === targetId && l.targetId === userId && (l.direction === "right" || l.direction === "up")
-      );
-
-      // Or if candidate has default liked status
-      if (reciprocalLike || targetId === "steve_43" || targetId === "michael_38") {
-        isMatch = true;
-
-        const matchExists = db.matches.some(
-          (m) =>
-            (m.users[0] === userId && m.users[1] === targetId) ||
-            (m.users[0] === targetId && m.users[1] === userId)
-        );
-
-        if (!matchExists) {
-          const matchId = `match_${Date.now()}`;
-          db.matches.push({
-            id: matchId,
-            users: [userId, targetId],
-            createdAt: new Date().toISOString(),
-            isSuperMatch: isSuperLike || Boolean(reciprocalLike?.isSuperLike),
-          });
-
-          // Also create conversation if not existing
-          const convExists = db.conversations.some(
-            (c) =>
-              (c.participants[0] === userId && c.participants[1] === targetId) ||
-              (c.participants[0] === targetId && c.participants[1] === userId)
-          );
-
-          if (!convExists) {
-            const targetUser = db.users.find((u) => u.id === targetId);
-            db.conversations.unshift({
-              id: `chat_${targetId}_${Date.now()}`,
-              participants: [userId, targetId],
-              matchedAt: new Date().toISOString(),
-              unread: true,
-              unreadCount: 1,
-              isSuperMatch: isSuperLike,
-              lastMessage: isSuperLike
-                ? `🌟 ¡${targetUser?.name || 'Tu match'} te envió un Super Lovvi!`
-                : `🎉 ¡Han hecho Lovvi! Inicia una conversación.`,
-              lastMessageTime: "Ahora",
-              messages: [
-                {
-                  id: `msg_init_${Date.now()}`,
-                  senderId: targetId,
-                  senderName: targetUser?.name || "Match",
-                  text: `¡Hola! Me alegra que hayamos conectado en Lovvi ✨ ¿Cómo estás?`,
-                  timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-                  isMine: false,
-                  status: "delivered",
-                }
-              ]
-            });
-          }
-        }
-      }
-    }
-
-    saveDB(db);
-
-    return res.json({
-      success: true,
-      isMatch,
-      message: isMatch ? "¡Felicidades! Tienes un nuevo Lovvi Match ❤️" : "Swipe procesado",
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, isMatch: false, error: err.message });
+  const { targetId, direction } = req.body;
+  if (!targetId || !direction) {
+    return res.status(400).json({ success: false, message: "targetId y direction son requeridos." });
   }
+
+  const db = loadDB();
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "anon";
+
+  const isSuperLike = direction === "up";
+  const newLike: DBLikeRecord = {
+    id: `like_${Date.now()}`,
+    userId: currentUserId,
+    targetId,
+    direction,
+    isSuperLike,
+    createdAt: new Date().toISOString(),
+  };
+  db.likes.push(newLike);
+
+  // Check if reciprocal like exists
+  const reciprocal = db.likes.find(
+    (l) => l.userId === targetId && l.targetId === currentUserId && (l.direction === "right" || l.direction === "up")
+  );
+
+  let isMatch = false;
+  if (reciprocal && (direction === "right" || direction === "up")) {
+    isMatch = true;
+    const matchId = `match_${Date.now()}`;
+    db.matches.push({
+      id: matchId,
+      users: [currentUserId, targetId],
+      createdAt: new Date().toISOString(),
+      isSuperMatch: isSuperLike || reciprocal.isSuperLike,
+    });
+
+    const targetUser = db.users.find((u) => u.id === targetId);
+    db.conversations.push({
+      id: `chat_${targetId}`,
+      participants: [currentUserId, targetId],
+      matchedAt: new Date().toISOString(),
+      unread: false,
+      unreadCount: 0,
+      isSuperMatch: isSuperLike,
+      lastMessage: "¡Hicieron Lovvi Match! Di hola 👋",
+      lastMessageTime: "Ahora",
+      messages: [],
+    });
+  }
+
+  saveDB(db);
+  return res.json({ success: true, isMatch });
 });
 
 // GET /api/features/likes-you
 app.get("/api/features/likes-you", (req, res) => {
   const db = loadDB();
-  const currentUser = getAuthUser(req, db);
-  const currentId = currentUser?.id || "user_marian";
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "";
 
-  const likesReceived = db.likes.filter((l) => l.targetId === currentId && (l.direction === 'right' || l.direction === 'up'));
+  const likesReceived = db.likes.filter((l) => l.targetId === currentUserId && (l.direction === "right" || l.direction === "up"));
+  const profiles = likesReceived
+    .map((l) => {
+      const u = db.users.find((user) => user.id === l.userId);
+      if (!u) return null;
+      return {
+        id: l.id,
+        candidate: {
+          id: u.id,
+          name: u.name,
+          age: u.age,
+          country: u.country || "",
+          countryCode: u.countryCode || "",
+          flagEmoji: u.flagEmoji || "🌐",
+          city: u.city || "",
+          photos: u.photos || [],
+          bio: u.bio || "",
+          interests: u.interests || [],
+          verified: u.verified,
+        },
+        blurred: !authUser?.isGold,
+        timestamp: "Reciente",
+      };
+    })
+    .filter(Boolean);
 
-  const result = likesReceived.map((l) => {
-    const sender = db.users.find((u) => u.id === l.userId) || {
-      id: l.userId,
-      name: "Usuario Lovvi",
-      age: 28,
-      city: "Internacional",
-      photos: ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80"],
-      interests: ["☕ Cafés"],
-    };
-    return {
-      userId: l.userId,
-      targetId: l.targetId,
-      isSuperLike: l.isSuperLike,
-      createdAt: l.createdAt,
-      user: sender,
-    };
-  });
-
-  return res.json({
-    total: result.length,
-    likes: result,
-  });
+  return res.json({ success: true, count: profiles.length, likes: profiles });
 });
 
 // GET /api/features/superlikes
 app.get("/api/features/superlikes", (req, res) => {
-  return res.json({
-    used: 1,
-    limit: 5,
-    remaining: 4,
-  });
+  const db = loadDB();
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "";
+
+  const superLikes = db.likes.filter((l) => l.targetId === currentUserId && l.isSuperLike);
+  return res.json({ success: true, count: superLikes.length, superlikes: superLikes });
 });
 
-// GET & POST /api/features/boost
+// POST /api/features/boost
+app.post("/api/features/boost", (req, res) => {
+  const db = loadDB();
+  const durationMs = 30 * 60 * 1000;
+  db.activeBoostUntil = new Date(Date.now() + durationMs).toISOString();
+  saveDB(db);
+  return res.json({ success: true, message: "Boost activado por 30 minutos.", expiresAt: db.activeBoostUntil });
+});
+
+// GET /api/features/boost
 app.get("/api/features/boost", (req, res) => {
   const db = loadDB();
   const isActive = db.activeBoostUntil ? new Date(db.activeBoostUntil) > new Date() : false;
-  return res.json({
-    active: isActive,
-    boost_until: db.activeBoostUntil,
-  });
-});
-
-app.post("/api/features/boost", (req, res) => {
-  const db = loadDB();
-  const boostDurationMs = 30 * 60 * 1000; // 30 mins
-  const until = new Date(Date.now() + boostDurationMs).toISOString();
-  db.activeBoostUntil = until;
-  saveDB(db);
-
-  return res.json({
-    success: true,
-    active: true,
-    boost_until: until,
-  });
+  return res.json({ active: isActive, expiresAt: db.activeBoostUntil });
 });
 
 // POST /api/features/rewind
 app.post("/api/features/rewind", (req, res) => {
   const db = loadDB();
-  const currentUser = getAuthUser(req, db);
-  const currentId = currentUser?.id || "user_marian";
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "";
 
-  // Pop last swipe from current user
-  const userLikesIndices = db.likes
-    .map((l, index) => (l.userId === currentId ? index : -1))
-    .filter((i) => i !== -1);
-
-  if (userLikesIndices.length > 0) {
-    const lastIndex = userLikesIndices[userLikesIndices.length - 1];
-    db.likes.splice(lastIndex, 1);
+  const lastLikeIndex = db.likes.map((l) => l.userId).lastIndexOf(currentUserId);
+  if (lastLikeIndex !== -1) {
+    db.likes.splice(lastLikeIndex, 1);
     saveDB(db);
+    return res.json({ success: true, message: "Último swipe deshecho con éxito." });
   }
-
-  return res.json({ success: true, message: "Último swipe deshecho" });
+  return res.status(400).json({ success: false, message: "No hay swipes recientes para deshacer." });
 });
 
-// GET /api/features/profile-views
-app.get("/api/features/profile-views", (req, res) => {
+// POST /api/features/visits
+app.post("/api/features/visits", (req, res) => {
+  const { visitedId } = req.body;
   const db = loadDB();
-  return res.json({
-    total_views: 142 + db.visits.length,
-    weekly_views: 38 + db.visits.length,
-    views_trend_percent: 24,
-  });
-});
+  const authUser = getAuthUser(req, db);
 
-// GET & POST /api/features/visits
-app.get("/api/features/visits", (req, res) => {
-  const db = loadDB();
-  const currentUser = getAuthUser(req, db);
-  const currentId = currentUser?.id || "user_marian";
-
-  const visits = db.visits.filter((v) => v.visitedId === currentId);
-  return res.json({
-    total: visits.length,
-    visits,
-  });
-});
-
-app.post("/api/features/visit", (req, res) => {
-  const { visited_id } = req.body;
-  const db = loadDB();
-  const currentUser = getAuthUser(req, db);
-
-  if (visited_id) {
+  if (visitedId) {
     db.visits.push({
-      id: `vis_${Date.now()}`,
-      visitorId: currentUser?.id || "user_marian",
-      visitedId: visited_id,
+      id: `v_${Date.now()}`,
+      visitorId: authUser?.id || "anon",
+      visitedId,
       createdAt: new Date().toISOString(),
     });
     saveDB(db);
@@ -954,305 +687,210 @@ app.post("/api/features/visit", (req, res) => {
   return res.json({ success: true });
 });
 
-// GET /api/features/matches/unread
-app.get("/api/features/matches/unread", (req, res) => {
+// GET /api/features/profile-views
+app.get("/api/features/profile-views", (req, res) => {
   const db = loadDB();
-  const currentUser = getAuthUser(req, db);
-  const currentId = currentUser?.id || "user_marian";
-
-  const unreadConversations = db.conversations.filter(
-    (c) => c.participants.includes(currentId) && c.unread
-  );
-
-  const totalUnreadMessages = unreadConversations.reduce((acc, c) => acc + (c.unreadCount || 1), 0);
-
-  return res.json({
-    total_unread_messages: totalUnreadMessages,
-    unread_matches_count: unreadConversations.length,
-    matches: unreadConversations,
-  });
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "";
+  const views = db.visits.filter((v) => v.visitedId === currentUserId);
+  return res.json({ success: true, count: views.length, views });
 });
 
 // GET /api/features/search
 app.get("/api/features/search", (req, res) => {
-  const query = ((req.query.q as string) || "").toLowerCase().trim();
+  const q = ((req.query.q as string) || "").toLowerCase();
   const db = loadDB();
-
-  if (!query) {
-    return res.json({ query: "", total: db.users.length, results: db.users });
-  }
-
   const matches = db.users.filter(
     (u) =>
-      u.name.toLowerCase().includes(query) ||
-      u.city.toLowerCase().includes(query) ||
-      (u.interests && u.interests.some((i) => i.toLowerCase().includes(query)))
+      u.name.toLowerCase().includes(q) ||
+      u.city.toLowerCase().includes(q) ||
+      (u.interests || []).some((i) => i.toLowerCase().includes(q))
   );
-
-  return res.json({
-    query,
-    total: matches.length,
-    results: matches,
-  });
+  return res.json({ success: true, count: matches.length, results: matches });
 });
 
 // ====================================================
-// CONVERSATIONS & MESSAGES (/api/conversations/*)
+// CONVERSATIONS & CHAT (/api/conversations/*)
 // ====================================================
 
 // GET /api/conversations
 app.get("/api/conversations", (req, res) => {
-  try {
-    const db = loadDB();
-    const currentUser = getAuthUser(req, db);
-    const currentId = currentUser?.id || "user_marian";
+  const db = loadDB();
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "";
 
-    const userConversations = db.conversations
-      .filter((c) => c.participants.includes(currentId))
-      .map((c) => {
-        const otherId = c.participants.find((p) => p !== currentId) || c.participants[0];
-        const partnerUser = db.users.find((u) => u.id === otherId);
+  const userConversations = db.conversations
+    .filter((c) => c.participants.includes(currentUserId))
+    .map((c) => {
+      const partnerId = c.participants.find((p) => p !== currentUserId) || c.participants[0];
+      const partner = db.users.find((u) => u.id === partnerId);
+      return {
+        id: c.id,
+        partner: partner || {
+          id: partnerId,
+          name: "Usuario",
+          age: 25,
+          country: "",
+          countryCode: "",
+          flagEmoji: "🌐",
+          city: "",
+          distanceKm: 0,
+          verified: false,
+          intent: "Conocer personas",
+          photos: [],
+          bio: "",
+          interests: [],
+          languages: ["Español"],
+          online: false,
+        },
+        lastMessage: c.lastMessage || "",
+        lastMessageTime: c.lastMessageTime || "Ahora",
+        unreadCount: c.unreadCount || 0,
+        messages: c.messages || [],
+      };
+    });
 
-        const partnerCandidate = partnerUser
-          ? {
-              id: partnerUser.id,
-              name: partnerUser.name,
-              age: partnerUser.age,
-              country: partnerUser.country || "Internacional",
-              countryCode: partnerUser.countryCode || "INT",
-              flagEmoji: partnerUser.flagEmoji || "🌎",
-              city: partnerUser.city,
-              distanceKm: calculateDistanceKm(currentUser?.latitude, currentUser?.longitude, partnerUser.latitude, partnerUser.longitude),
-              verified: Boolean(partnerUser.verified),
-              intent: partnerUser.relationshipGoal || "Tener una relación",
-              photos: partnerUser.photos,
-              bio: partnerUser.bio,
-              interests: partnerUser.interests || [],
-              languages: partnerUser.languages || ["Español"],
-              job: partnerUser.occupation || "Profesional",
-              height: partnerUser.height || "175 cm",
-              zodiac: partnerUser.zodiac || "Aries",
-              online: true,
-            }
-          : {
-              id: otherId,
-              name: "Match de Lovvi",
-              age: 28,
-              country: "Cuba",
-              countryCode: "CU",
-              flagEmoji: "🇨🇺",
-              city: "La Habana",
-              distanceKm: 12,
-              verified: true,
-              intent: "Tener una relación",
-              photos: ["https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80"],
-              bio: "Conectados en Lovvi",
-              interests: ["☕ Cafés"],
-              languages: ["Español"],
-              job: "Profesional",
-              height: "175 cm",
-              zodiac: "Tauro",
-              online: true,
-            };
-
-        return {
-          id: c.id,
-          partner: partnerCandidate,
-          profile: partnerCandidate,
-          matchedAt: c.matchedAt,
-          unread: Boolean(c.unread),
-          unreadCount: c.unreadCount || (c.unread ? 1 : 0),
-          isSuperMatch: Boolean(c.isSuperMatch),
-          lastMessage: c.lastMessage || (c.messages.length > 0 ? c.messages[c.messages.length - 1].text : "Nuevo Match"),
-          lastMessageTime: c.lastMessageTime || "Reciente",
-          messages: c.messages.map((m) => ({
-            ...m,
-            isMine: m.senderId === currentId,
-          })),
-        };
-      });
-
-    return res.json({ conversations: userConversations });
-  } catch (err: any) {
-    console.error("Error in /api/conversations:", err);
-    return res.status(500).json({ conversations: [] });
-  }
+  return res.json({ success: true, count: userConversations.length, conversations: userConversations });
 });
 
 // POST /api/conversations/:id/messages
 app.post("/api/conversations/:id/messages", (req, res) => {
-  try {
-    const conversationId = req.params.id;
-    const { text, type, isVoiceNote, voiceDurationSec } = req.body;
-    const db = loadDB();
-    const currentUser = getAuthUser(req, db);
-    const currentId = currentUser?.id || "user_marian";
+  const { id } = req.params;
+  const { text, type, metadata } = req.body;
 
-    let conv = db.conversations.find((c) => c.id === conversationId);
-    if (!conv) {
-      // Find or create conversation by partner ID
-      conv = db.conversations.find((c) => c.participants.includes(conversationId));
-      if (!conv) {
-        conv = {
-          id: conversationId,
-          participants: [currentId, conversationId],
-          matchedAt: new Date().toISOString(),
-          unread: false,
-          unreadCount: 0,
-          messages: [],
-        };
-        db.conversations.unshift(conv);
-      }
-    }
-
-    const newMessage: DBMessage = {
-      id: `msg_${Date.now()}`,
-      senderId: currentId,
-      senderName: currentUser?.name || "Usuario",
-      text: text || "👋 Saludo enviado",
-      type: type || (isVoiceNote ? "audio" : "text"),
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      isMine: true,
-      status: "delivered",
-    };
-
-    conv.messages.push(newMessage);
-    conv.lastMessage = newMessage.text;
-    conv.lastMessageTime = "Ahora";
-    conv.unread = false;
-    conv.unreadCount = 0;
-
-    saveDB(db);
-
-    return res.json({
-      success: true,
-      message: newMessage,
-      conversation: conv,
-    });
-  } catch (err: any) {
-    return res.status(500).json({ success: false, error: err.message });
+  if (!text) {
+    return res.status(400).json({ success: false, message: "Mensaje vacío." });
   }
+
+  const db = loadDB();
+  const authUser = getAuthUser(req, db);
+  const currentUserId = authUser?.id || "me";
+
+  let conversation = db.conversations.find((c) => c.id === id);
+  if (!conversation) {
+    const partnerId = id.replace("chat_", "");
+    conversation = {
+      id,
+      participants: [currentUserId, partnerId],
+      matchedAt: new Date().toISOString(),
+      unread: false,
+      unreadCount: 0,
+      lastMessage: text,
+      lastMessageTime: "Ahora",
+      messages: [],
+    };
+    db.conversations.push(conversation);
+  }
+
+  const newMsg: DBMessage = {
+    id: `msg_${Date.now()}`,
+    senderId: currentUserId,
+    senderName: authUser?.name || "Usuario",
+    text,
+    type: type || "text",
+    timestamp: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+    isMine: true,
+    status: "sent",
+    ...(metadata || {}),
+  };
+
+  conversation.messages.push(newMsg);
+  conversation.lastMessage = text;
+  conversation.lastMessageTime = "Ahora";
+  saveDB(db);
+
+  return res.json({ success: true, message: newMsg });
 });
 
 // POST /api/conversations/:id/read
 app.post("/api/conversations/:id/read", (req, res) => {
-  const conversationId = req.params.id;
+  const { id } = req.params;
   const db = loadDB();
-  const conv = db.conversations.find((c) => c.id === conversationId);
-  if (conv) {
-    conv.unread = false;
-    conv.unreadCount = 0;
+  const conversation = db.conversations.find((c) => c.id === id);
+  if (conversation) {
+    conversation.unreadCount = 0;
+    conversation.unread = false;
     saveDB(db);
   }
   return res.json({ success: true });
 });
 
 // ====================================================
-// ADMIN ROUTES (/api/admin/*)
+// ADMIN MODERATION & METRICS (/api/admin/*)
 // ====================================================
 
 // GET /api/admin/stats
 app.get("/api/admin/stats", (req, res) => {
   const db = loadDB();
-  const verifiedCount = db.users.filter((u) => u.verified).length;
-  const bannedCount = db.users.filter((u) => u.bannedFromDiscover).length;
-  const pendingReportsCount = db.reports.filter((r) => r.status === "pending").length;
-
-  let messagesCount = 0;
-  db.conversations.forEach((c) => {
-    messagesCount += c.messages.length;
-  });
-
   return res.json({
-    users_count: db.users.length,
-    matches_count: db.matches.length,
-    messages_count: messagesCount,
-    reports_count: db.reports.length,
-    pending_reports_count: pendingReportsCount,
-    verified_users_count: verifiedCount,
-    banned_users_count: bannedCount,
-    active_boosts: db.activeBoostUntil && new Date(db.activeBoostUntil) > new Date() ? 1 : 0,
+    success: true,
+    totalUsers: db.users.length,
+    activeMatches: db.matches.length,
+    pendingReports: db.reports.filter((r) => r.status === "pending").length,
+    activeConversations: db.conversations.length,
+    boostActive: db.activeBoostUntil ? new Date(db.activeBoostUntil) > new Date() : false,
+    backendStatus: "Conectado",
+    remoteBackendUrl: REMOTE_BACKEND,
   });
 });
 
 // GET /api/admin/reports
 app.get("/api/admin/reports", (req, res) => {
   const db = loadDB();
-  return res.json({
-    total: db.reports.length,
-    reports: db.reports,
-  });
-});
-
-// POST /api/admin/users/:id/verify
-app.post("/api/admin/users/:id/verify", (req, res) => {
-  const targetId = req.params.id;
-  const db = loadDB();
-  const user = db.users.find((u) => u.id === targetId);
-  if (!user) {
-    return res.status(404).json({ success: false, message: "Usuario no encontrado" });
-  }
-  user.verified = true;
-  saveDB(db);
-  return res.json({ success: true, user });
+  return res.json({ success: true, reports: db.reports });
 });
 
 // POST /api/admin/users/:id/ban
 app.post("/api/admin/users/:id/ban", (req, res) => {
-  const targetId = req.params.id;
+  const { id } = req.params;
   const db = loadDB();
-  const user = db.users.find((u) => u.id === targetId);
-  if (!user) {
-    return res.status(404).json({ success: false, message: "Usuario no encontrado" });
-  }
-  user.bannedFromDiscover = true;
-  saveDB(db);
-  return res.json({ success: true, user });
-});
-
-// POST /api/admin/reports/:id/resolve
-app.post("/api/admin/reports/:id/resolve", (req, res) => {
-  const reportId = req.params.id;
-  const { status } = req.body;
-  const db = loadDB();
-  const report = db.reports.find((r) => r.id === reportId);
-  if (report) {
-    report.status = status === "dismissed" ? "dismissed" : "reviewed";
+  const user = db.users.find((u) => u.id === id);
+  if (user) {
+    user.bannedFromDiscover = true;
     saveDB(db);
+    return res.json({ success: true, message: `Usuario ${user.name} bloqueado de Discover.` });
   }
-  return res.json({ success: true, report });
+  return res.status(404).json({ success: false, message: "Usuario no encontrado." });
+});
+
+// POST /api/admin/users/:id/verify
+app.post("/api/admin/users/:id/verify", (req, res) => {
+  const { id } = req.params;
+  const db = loadDB();
+  const user = db.users.find((u) => u.id === id);
+  if (user) {
+    user.verified = true;
+    saveDB(db);
+    return res.json({ success: true, message: `Insignia de verificación asignada a ${user.name}.` });
+  }
+  return res.status(404).json({ success: false, message: "Usuario no encontrado." });
 });
 
 // ====================================================
-// GEMINI SMART AI CHAT ASSISTANT
+// GEMINI SMART CHAT ASSISTANT (/api/chat/*)
 // ====================================================
-
-app.post("/api/chat/reply", async (req, res) => {
+app.post("/api/chat/ai-reply", async (req, res) => {
   try {
-    const { partnerName, partnerAge, partnerCountry, partnerBio, partnerIntent, conversationHistory, lastUserMessage } = req.body;
+    const { partnerName, partnerAge, partnerCountry, partnerBio, partnerIntent, conversationHistory, lastUserMessage } =
+      req.body;
 
     const ai = getAIClient();
     if (!ai) {
-      const fallbacks = [
-        `¡Hola! Qué gusto saludarte. ¿Cómo va tu día? 😊`,
-        `¡Hola! Me alegra que hayamos hecho Lovvi ❤️ ¿De qué ciudad eres?`,
-        `¡Me encanta tu perfil! Estaba justamente mirando tus fotos ✨`,
-        `¡Jaja genial! Cuéntame más sobre tus planes favoritos para el fin de semana.`,
-        `¡Hola! Me pareces una persona súper interesante. ¿Te gusta viajar? ✈️`,
-        `¡Hola! Qué lindo mensaje. ¿Qué tal tu semana?`,
-        `¡Totalmente de acuerdo! ¿Hace cuánto estás en Lovvi?`
-      ];
-      const randomFallback = fallbacks[Math.floor(Math.random() * fallbacks.length)];
-      return res.json({ reply: randomFallback, source: "fallback" });
+      return res.json({
+        reply: "¡Hola! Qué lindo conectar contigo. ¿Cómo estás hoy? ✨",
+        source: "fallback",
+      });
     }
 
     const historyFormatted = Array.isArray(conversationHistory)
-      ? conversationHistory.slice(-8).map((m: any) => `${m.isMine ? 'Usuario' : partnerName}: ${m.text}`).join('\n')
-      : '';
+      ? conversationHistory.slice(-8).map((m: any) => `${m.isMine ? "Usuario" : partnerName}: ${m.text}`).join("\n")
+      : "";
 
-    const systemInstruction = `Eres ${partnerName}, una persona de ${partnerAge} años originaria de ${partnerCountry || 'un país internacional'}.
-Tu perfil en la app de citas "Lovvi" dice: "${partnerBio || 'Buscando conectar con gente especial'}".
-Tu objetivo de relación en Lovvi es: "${partnerIntent || 'Conocer gente y tener una relación'}".
+    const systemInstruction = `Eres ${partnerName}, una persona de ${partnerAge} años originaria de ${
+      partnerCountry || "un país internacional"
+    }.
+Tu perfil en la app de citas "Lovvi" dice: "${partnerBio || "Buscando conectar con gente especial"}".
+Tu objetivo de relación en Lovvi es: "${partnerIntent || "Conocer gente y tener una relación"}".
 Estás chateando en la app de citas "Lovvi".
 Instrucciones:
 1. Responde de forma natural, atractiva, coqueta, cálida y amigable.
@@ -1274,7 +912,7 @@ Instrucciones:
 
     const replyText = response.text?.trim() || "¡Hola! Qué lindo saber de ti 😊";
     return res.json({ reply: replyText, source: "gemini" });
-  } catch (error) {
+  } catch {
     return res.json({
       reply: "¡Hola! Qué lindo conectar contigo. ¿Cómo estás hoy? ✨",
       source: "fallback_error",
@@ -1290,7 +928,7 @@ app.post("/api/chat/icebreaker", async (req, res) => {
       return res.json({
         icebreakers: [
           `Hola ${partnerName} 👋 ¿Qué es lo que más te apasiona hacer en tus tiempos libres?`,
-          `¡Hola! Vi que te gusta ${interests?.[0] || 'viajar'} 🌟 ¿Cuál ha sido tu mejor experiencia?`,
+          `¡Hola! Vi que te gusta ${interests?.[0] || "viajar"} 🌟 ¿Cuál ha sido tu mejor experiencia?`,
           `¡Hola ${partnerName}! Si pudieras viajar a cualquier lugar mañana, ¿a dónde irías? ✈️`,
         ],
       });
@@ -1298,7 +936,9 @@ app.post("/api/chat/icebreaker", async (req, res) => {
 
     const response = await ai.models.generateContent({
       model: "gemini-3.7-flash",
-      contents: `Genera 3 abridores de conversación (icebreakers) coquetos y originales en español para iniciar un chat con ${partnerName}, a quien le gusta: ${(interests || []).join(', ')}. Devuelve solo las 3 frases separadas por saltos de línea.`,
+      contents: `Genera 3 abridores de conversación (icebreakers) coquetos y originales en español para iniciar un chat con ${partnerName}, a quien le gusta: ${(
+        interests || []
+      ).join(", ")}. Devuelve solo las 3 frases separadas por saltos de línea.`,
       config: {
         temperature: 0.8,
         maxOutputTokens: 150,
@@ -1312,77 +952,22 @@ app.post("/api/chat/icebreaker", async (req, res) => {
       .slice(0, 3);
 
     return res.json({
-      icebreakers: lines.length > 0 ? lines : [
-        `Hola ${partnerName} 👋 ¿Qué tal tu día?`,
-        `¡Hola! Me encantó tu foto ✨`,
-        `¿Qué tipo de planes te gusta hacer los fines de semana? ☕`,
-      ],
+      icebreakers:
+        lines.length > 0
+          ? lines
+          : [
+              `Hola ${partnerName} 👋 ¿Qué tal tu día?`,
+              `¡Hola! Me encantó tu foto ✨`,
+              `¿Qué tipo de planes te gusta hacer los fines de semana? ☕`,
+            ],
     });
-  } catch (err) {
+  } catch {
     return res.json({
       icebreakers: [
         "¡Hola! ¿Cómo va todo? 👋",
         "Me llamó mucho la atención tu perfil ✨",
         "¿Qué música te gusta escuchar últimamente? 🎵",
       ],
-    });
-  }
-});
-
-// ====================================================
-// PROXY FALLBACK TO REMOTE BACKEND
-// ====================================================
-// Forward any unhandled /api requests to REMOTE_BACKEND with 3500ms timeout
-app.all(/^\/api\/(auth|users|photos|swipes|matches|messages|verification|features|admin).*/, async (req, res) => {
-  const targetUrl = `${REMOTE_BACKEND}${req.originalUrl}`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 3500);
-
-  try {
-    const headers: Record<string, string> = {
-      "Content-Type": "application/json",
-    };
-
-    if (req.headers.authorization) {
-      headers["Authorization"] = req.headers.authorization;
-    }
-    if (req.headers["x-admin-email"]) {
-      headers["x-admin-email"] = req.headers["x-admin-email"] as string;
-    }
-    if (req.headers["x-admin-user-id"]) {
-      headers["x-admin-user-id"] = req.headers["x-admin-user-id"] as string;
-    }
-    if (req.headers["x-user-email"]) {
-      headers["x-user-email"] = req.headers["x-user-email"] as string;
-    }
-
-    const fetchOptions: RequestInit = {
-      method: req.method,
-      headers,
-      signal: controller.signal,
-    };
-
-    if (req.method !== "GET" && req.method !== "HEAD" && Object.keys(req.body || {}).length > 0) {
-      fetchOptions.body = JSON.stringify(req.body);
-    }
-
-    const response = await fetch(targetUrl, fetchOptions);
-    clearTimeout(timeout);
-
-    const contentType = response.headers.get("content-type") || "";
-    if (contentType.includes("application/json")) {
-      const data = await response.json();
-      return res.status(response.status).json(data);
-    } else {
-      const text = await response.text();
-      return res.status(response.status).send(text);
-    }
-  } catch (error: any) {
-    clearTimeout(timeout);
-    return res.status(502).json({
-      error: "Remote backend unreachable or timed out",
-      route: req.originalUrl,
-      details: error?.message || "Timeout after 3500ms",
     });
   }
 });
@@ -1409,7 +994,7 @@ async function startServer() {
   }
 
   app.listen(PORT, "0.0.0.0", () => {
-    console.log(`Lovvi Server running on http://0.0.0.0:${PORT} (Remote backend: ${REMOTE_BACKEND})`);
+    console.log(`Lovvi Server running on http://0.0.0.0:${PORT} (Proxy target: ${REMOTE_BACKEND})`);
   });
 }
 

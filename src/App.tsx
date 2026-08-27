@@ -40,7 +40,9 @@ export function App() {
   });
 
   // Modal States
-  const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
+  const hasInitialSession = Boolean(getStoredToken() && getStoredUser());
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(hasInitialSession);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(!hasInitialSession);
   const [isAdminModalOpen, setIsAdminModalOpen] = useState(false);
   const [isGoldModalOpen, setIsGoldModalOpen] = useState(false);
   const [isEditProfileOpen, setIsEditProfileOpen] = useState(false);
@@ -49,47 +51,59 @@ export function App() {
   const [directMessageCandidate, setDirectMessageCandidate] = useState<MatchCandidate | null>(null);
   const [celebrationCandidate, setCelebrationCandidate] = useState<MatchCandidate | null>(null);
   const [activeChatConversation, setActiveChatConversation] = useState<ChatConversation | null>(null);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(Boolean(getStoredToken()));
 
   // Sync Initial State with Backend
   const syncWithBackend = async () => {
     try {
-      // 1. Check current logged in user
+      const storedToken = getStoredToken();
       const storedUser = getStoredUser();
-      if (storedUser) {
-        mapAuthUserToProfile(storedUser);
-        setIsAuthenticated(true);
+
+      // 1. If no session exists, redirect straight to login
+      if (!storedToken || !storedUser) {
+        setIsAuthenticated(false);
+        setIsAuthModalOpen(true);
+        setCandidates([]);
+        setConversations([]);
+        return;
       }
 
-      // Try fetching current session from backend
+      mapAuthUserToProfile(storedUser);
+      setIsAuthenticated(true);
+
+      // Verify token with backend
       try {
         const meRes = await api.getMe();
-        if (meRes.success && meRes.user) {
+        if (meRes && meRes.success && meRes.user) {
           mapAuthUserToProfile(meRes.user);
           setIsAuthenticated(true);
         }
-      } catch {
-        // Fallback to local default if no active token
+      } catch (err: any) {
+        const errMsg = String(err?.message || '').toLowerCase();
+        if (errMsg.includes('401') || errMsg.includes('unauthorized') || errMsg.includes('token') || errMsg.includes('session')) {
+          setStoredToken(null);
+          setStoredUser(null);
+          setIsAuthenticated(false);
+          setIsAuthModalOpen(true);
+          return;
+        }
       }
 
       // 2. Load Discover profiles from API
       try {
         const discoverRes = await api.getDiscoverProfiles();
-        if (discoverRes?.profiles && discoverRes.profiles.length > 0) {
-          setCandidates(discoverRes.profiles);
-        }
+        setCandidates(discoverRes?.profiles || []);
       } catch (err) {
-        console.warn('Using cached discover profiles:', err);
+        console.warn('Could not load discover profiles:', err);
+        setCandidates([]);
       }
 
       // 3. Load Conversations from API
       try {
         const convRes = await api.getConversations();
-        if (convRes?.conversations && convRes.conversations.length > 0) {
-          setConversations(convRes.conversations);
-        }
+        setConversations(convRes?.conversations || []);
       } catch (err) {
-        console.warn('Using cached conversations:', err);
+        console.warn('Could not load conversations:', err);
+        setConversations([]);
       }
 
       // 4. Check Boost status
@@ -116,25 +130,25 @@ export function App() {
       id: user.id,
       name: user.name,
       age: user.age,
-      country: user.country || 'Cuba',
-      countryCode: user.countryCode || 'CU',
-      flagEmoji: user.flagEmoji || '🇨🇺',
-      city: user.city,
-      avatarUrl: user.photos?.[0] || prev.avatarUrl,
-      photos: user.photos?.length ? user.photos : prev.photos,
-      bio: user.bio,
-      verified: user.verified,
-      intent: user.relationshipGoal || prev.intent,
-      interests: user.interests?.length ? user.interests : prev.interests,
-      languages: user.languages || prev.languages,
-      job: user.occupation || prev.job,
-      height: user.height || prev.height,
-      zodiac: user.zodiac || prev.zodiac,
-      likesCount: user.likesCount ?? prev.likesCount,
-      boostsCount: user.boostsCount ?? prev.boostsCount,
+      country: user.country || '',
+      countryCode: user.countryCode || '',
+      flagEmoji: user.flagEmoji || '🌐',
+      city: user.city || '',
+      avatarUrl: user.photos?.[0] || '',
+      photos: user.photos?.length ? user.photos : [],
+      bio: user.bio || '',
+      verified: Boolean(user.verified),
+      intent: user.relationshipGoal || 'Conocer personas',
+      interests: user.interests?.length ? user.interests : [],
+      languages: user.languages || ['Español'],
+      job: user.occupation || '',
+      height: user.height || '',
+      zodiac: user.zodiac || '',
+      likesCount: user.likesCount ?? 0,
+      boostsCount: user.boostsCount ?? 0,
       isGold: Boolean(user.isGold),
-      lat: user.latitude || prev.lat,
-      lng: user.longitude || prev.lng,
+      lat: user.latitude || 23.1136,
+      lng: user.longitude || -82.3666,
     }));
   };
 
@@ -142,7 +156,6 @@ export function App() {
     mapAuthUserToProfile(user);
     setIsAuthenticated(true);
     setIsAuthModalOpen(false);
-    // Refresh discover profiles and conversations for this user
     syncWithBackend();
   };
 
@@ -150,8 +163,10 @@ export function App() {
     await api.logout();
     setIsAuthenticated(false);
     setUserProfile(initialUserProfile);
-    setCandidates(initialCandidates);
-    setConversations(initialConversations);
+    setCandidates([]);
+    setConversations([]);
+    setLikesList([]);
+    setIsAuthModalOpen(true);
   };
 
   // Swipe / Like actions
@@ -161,7 +176,7 @@ export function App() {
     try {
       // Send swipe to backend API
       const res = await api.swipe(candidate.id, 'right');
-      if (res.isMatch) {
+      if (res?.isMatch) {
         setTimeout(() => {
           setCelebrationCandidate(candidate);
         }, 350);
@@ -169,12 +184,7 @@ export function App() {
       // Record visit / interaction
       api.recordVisit(candidate.id).catch(() => {});
     } catch {
-      // Client-side fallback celebration
-      if (candidate.id === 'steve_43' || candidate.id === 'michael_38' || Math.random() > 0.4) {
-        setTimeout(() => {
-          setCelebrationCandidate(candidate);
-        }, 350);
-      }
+      // Swipe recorded locally
     }
   };
 
@@ -325,65 +335,10 @@ export function App() {
     }
 
     // Persist user message to backend
-    api.sendMessage(chatId, text, 'text').catch(() => {});
-
-    // Call server Gemini AI for realistic in-character response
     try {
-      const response = await api.getAIReply({
-        partnerName: chat.partner.name,
-        partnerAge: chat.partner.age,
-        partnerCountry: chat.partner.country,
-        partnerBio: chat.partner.bio,
-        partnerIntent: chat.partner.intent,
-        conversationHistory: updatedMessages,
-        lastUserMessage: text,
-      });
-
-      const replyText = response.reply || '¡Qué bien! Me encanta hablar contigo 😊';
-
-      const partnerMsg = {
-        id: `msg_partner_${Date.now()}`,
-        senderId: chat.partner.id,
-        text: replyText,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isMine: false,
-        status: 'read' as const,
-      };
-
-      const finalChat = {
-        ...updatedChat,
-        lastMessage: replyText,
-        lastMessageTime: 'Ahora',
-        messages: [...updatedMessages, partnerMsg],
-        isTyping: false,
-      };
-
-      setConversations(prev => prev.map(c => (c.id === chatId ? finalChat : c)));
-      if (activeChatConversation?.id === chatId) {
-        setActiveChatConversation(finalChat);
-      }
+      await api.sendMessage(chatId, text, 'text');
     } catch (err) {
-      const fallbackPartnerMsg = {
-        id: `msg_partner_${Date.now()}`,
-        senderId: chat.partner.id,
-        text: '¡Totalmente de acuerdo! Cuéntame más sobre ti 😉',
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        isMine: false,
-        status: 'read' as const,
-      };
-
-      const finalChat = {
-        ...updatedChat,
-        lastMessage: fallbackPartnerMsg.text,
-        lastMessageTime: 'Ahora',
-        messages: [...updatedMessages, fallbackPartnerMsg],
-        isTyping: false,
-      };
-
-      setConversations(prev => prev.map(c => (c.id === chatId ? finalChat : c)));
-      if (activeChatConversation?.id === chatId) {
-        setActiveChatConversation(finalChat);
-      }
+      console.error('Error enviando mensaje al backend:', err);
     }
   };
 
@@ -549,7 +504,12 @@ export function App() {
           {isAuthModalOpen && (
             <AuthModal
               isOpen={isAuthModalOpen}
-              onClose={() => setIsAuthModalOpen(false)}
+              canClose={isAuthenticated}
+              onClose={() => {
+                if (isAuthenticated) {
+                  setIsAuthModalOpen(false);
+                }
+              }}
               onSuccess={handleAuthSuccess}
             />
           )}

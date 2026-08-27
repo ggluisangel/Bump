@@ -25,7 +25,13 @@ export const MapaTab: React.FC<MapaTabProps> = ({
   const [mapPan, setMapPan] = useState({ x: 0, y: 0 });
   const [activeRegion, setActiveRegion] = useState<'all' | 'na' | 'sa' | 'eu'>('all');
   const [isDragging, setIsDragging] = useState(false);
+  const [notification, setNotification] = useState<string | null>(null);
   const dragStartRef = useRef({ x: 0, y: 0 });
+
+  const showNotification = (msg: string) => {
+    setNotification(msg);
+    setTimeout(() => setNotification(null), 3000);
+  };
 
   const toggleMapVisibility = () => {
     onUpdateUserProfile({ mapVisible: !userProfile.mapVisible });
@@ -38,90 +44,40 @@ export const MapaTab: React.FC<MapaTabProps> = ({
     setMapPan({ x: 0, y: 0 });
   };
 
-  // Pins coordinate mapping relative to map canvas
-  const mapPins = [
-    {
-      candidate: candidates.find(c => c.id === 'john_39') || candidates[0],
-      top: '24%',
-      left: '20%',
-      size: 'lg',
-      ringColor: '#22c55e', // green
-      intentIcon: '❤️',
-      flag: '🇨🇦',
-      clusterLabel: null,
-    },
-    {
-      candidate: candidates.find(c => c.id === 'steve_43') || candidates[0],
-      top: '38%',
-      left: '38%',
-      size: 'xl',
-      ringColor: '#38bdf8', // cyan
-      intentIcon: '💍',
-      flag: '🇺🇸',
-      clusterLabel: 'Miami',
-      secondaryCandidate: candidates.find(c => c.id === 'juan_38'),
-    },
-    {
-      candidate: candidates.find(c => c.id === 'ibrahima_31') || candidates[1],
-      top: '32%',
-      left: '46%',
-      size: 'md',
-      ringColor: '#a855f7', // purple
-      intentIcon: '💬',
-      flag: '🇺🇸',
-      clusterLabel: null,
-    },
-    {
-      candidate: candidates.find(c => c.id === 'jonathan_29') || candidates[2],
-      top: '52%',
-      left: '34%',
-      size: 'xl',
-      ringColor: '#22c55e', // green
-      intentIcon: '💬',
-      flag: '🇨🇴',
-      clusterLabel: 'Medellín',
-    },
-    {
-      candidate: candidates.find(c => c.id === 'michael_33') || candidates[5],
-      top: '56%',
-      left: '48%',
-      size: 'md',
-      ringColor: '#ec4899', // pink
-      intentIcon: '❤️',
-      flag: '🇹🇹',
-      clusterLabel: null,
-    },
-    {
-      candidate: candidates.find(c => c.id === 'lucas_30') || candidates[6],
-      top: '74%',
-      left: '52%',
-      size: 'xl',
-      ringColor: '#22c55e', // green
-      intentIcon: '❤️',
-      flag: '🇧🇷',
-      clusterLabel: 'Río',
-    },
-    {
-      candidate: candidates.find(c => c.id === 'camila_27') || candidates[7],
-      top: '76%',
-      left: '38%',
-      size: 'md',
-      ringColor: '#f59e0b', // gold
-      intentIcon: '❤️',
-      flag: '🇨🇱',
-      clusterLabel: null,
-    },
-    {
-      candidate: candidates.find(c => c.id === 'sofia_28') || candidates[8],
-      top: '28%',
-      left: '78%',
-      size: 'lg',
-      ringColor: '#ec4899', // pink
-      intentIcon: '✈️',
-      flag: '🇪🇸',
-      clusterLabel: 'Madrid',
-    },
+  // Geographic anchor positions for map projection
+  const defaultPositions = [
+    { top: '38%', left: '38%', ringColor: '#38bdf8', intentIcon: '💍', region: 'na' }, // Miami / Florida
+    { top: '48%', left: '35%', ringColor: '#22c55e', intentIcon: '❤️', region: 'na' }, // Cuba / Caribe
+    { top: '28%', left: '26%', ringColor: '#a855f7', intentIcon: '💬', region: 'na' }, // NY / Toronto
+    { top: '32%', left: '18%', ringColor: '#22c55e', intentIcon: '✈️', region: 'na' }, // California
+    { top: '56%', left: '34%', ringColor: '#ec4899', intentIcon: '❤️', region: 'sa' }, // Colombia
+    { top: '74%', left: '52%', ringColor: '#22c55e', intentIcon: '💬', region: 'sa' }, // Brasil
+    { top: '78%', left: '36%', ringColor: '#f59e0b', intentIcon: '❤️', region: 'sa' }, // Chile / Argentina
+    { top: '26%', left: '76%', ringColor: '#ec4899', intentIcon: '✈️', region: 'eu' }, // España / Europa
+    { top: '52%', left: '46%', ringColor: '#38bdf8', intentIcon: '💍', region: 'sa' }, // Venezuela
+    { top: '42%', left: '24%', ringColor: '#a855f7', intentIcon: '❤️', region: 'na' }, // México
   ];
+
+  // Safely map available real candidates to coordinates
+  const mapPins = (candidates || [])
+    .filter(c => c && c.id && c.photos && c.photos.length > 0)
+    .map((candidate, idx) => {
+      const pos = defaultPositions[idx % defaultPositions.length];
+      return {
+        candidate,
+        top: pos.top,
+        left: pos.left,
+        size: idx % 3 === 0 ? 'xl' : idx % 2 === 0 ? 'lg' : 'md',
+        ringColor: pos.ringColor,
+        intentIcon: pos.intentIcon,
+        flag: candidate.flagEmoji || '📍',
+        region: pos.region,
+      };
+    })
+    .filter(pin => {
+      if (activeRegion === 'all') return true;
+      return pin.region === activeRegion;
+    });
 
   return (
     <div id="mapa-tab-container" className="relative w-full max-w-md mx-auto h-[calc(100vh-130px)] overflow-hidden bg-[#24a9e1] flex flex-col justify-between select-none">
@@ -332,14 +288,14 @@ export const MapaTab: React.FC<MapaTabProps> = ({
             </svg>
           </div>
 
-          {/* User's Own Location Pin if visible */}
+              {/* User's Own Location Pin if visible */}
           {userProfile.mapVisible && (
             <motion.div
               initial={{ scale: 0 }}
               animate={{ scale: 1 }}
               style={{ top: '48%', left: '30%' }}
               className="absolute z-30 transform -translate-x-1/2 -translate-y-1/2 cursor-pointer"
-              onClick={() => alert(`Estás en ${userProfile.city}, visible en el mapa mundial de Lovvi.`)}
+              onClick={() => showNotification(`Estás en ${userProfile.city || 'tu ubicación actual'}, visible en el mapa de Lovvi.`)}
             >
               <div className="relative flex items-center justify-center">
                 {/* Glowing user pulsating wave rings */}
@@ -349,8 +305,8 @@ export const MapaTab: React.FC<MapaTabProps> = ({
                 {/* Avatar with blue glowing border */}
                 <div className="w-14 h-14 rounded-full border-3 border-white shadow-2xl overflow-hidden relative z-10 bg-white">
                   <img
-                    src={userProfile.avatarUrl}
-                    alt={userProfile.name}
+                    src={userProfile.avatarUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80'}
+                    alt={userProfile.name || 'Mi perfil'}
                     className="w-full h-full object-cover"
                     referrerPolicy="no-referrer"
                   />
@@ -358,7 +314,7 @@ export const MapaTab: React.FC<MapaTabProps> = ({
 
                 {/* Country Flag Badge at bottom-left */}
                 <span className="absolute -bottom-1 -left-1 z-20 text-lg rounded-full bg-white shadow-md w-6 h-6 flex items-center justify-center border border-slate-100">
-                  {userProfile.flagEmoji}
+                  {userProfile.flagEmoji || '📍'}
                 </span>
 
                 {/* "Tú" Badge */}
@@ -480,6 +436,20 @@ export const MapaTab: React.FC<MapaTabProps> = ({
         </div>
       </div>
 
+      {/* Toast Notification Banner */}
+      <AnimatePresence>
+        {notification && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="absolute top-14 inset-x-4 z-40 bg-slate-900/90 backdrop-blur-md text-white text-xs font-semibold px-4 py-2.5 rounded-2xl shadow-xl border border-white/20 text-center"
+          >
+            {notification}
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Selected Match Card Modal from Map */}
       <AnimatePresence>
         {selectedCandidate && (
@@ -501,13 +471,13 @@ export const MapaTab: React.FC<MapaTabProps> = ({
                 <div className="flex items-center gap-3">
                   <div className="relative">
                     <img
-                      src={selectedCandidate.photos[0]}
+                      src={selectedCandidate.photos[0] || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=500&auto=format&fit=crop&q=80'}
                       alt={selectedCandidate.name}
                       className="w-16 h-16 rounded-2xl object-cover shadow-md"
                       referrerPolicy="no-referrer"
                     />
                     <span className="absolute -bottom-1 -left-1 text-lg rounded-full bg-white shadow-sm w-6 h-6 flex items-center justify-center">
-                      {selectedCandidate.flagEmoji}
+                      {selectedCandidate.flagEmoji || '📍'}
                     </span>
                   </div>
 
@@ -522,34 +492,39 @@ export const MapaTab: React.FC<MapaTabProps> = ({
                     </div>
                     <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
                       <MapPin className="w-3 h-3 text-[#00AEF0]" />
-                      {selectedCandidate.city} • a {selectedCandidate.distanceKm} km
+                      {selectedCandidate.city || 'Ubicación oculta'} • a {selectedCandidate.distanceKm || 5} km
                     </p>
-                    <span className="inline-block mt-1 bg-rose-50 text-[#FF3B6F] text-[11px] font-semibold px-2 py-0.5 rounded-full">
-                      {selectedCandidate.intent}
-                    </span>
+                    {selectedCandidate.intent && (
+                      <span className="inline-block mt-1 bg-rose-50 text-[#FF3B6F] text-[11px] font-semibold px-2 py-0.5 rounded-full">
+                        {selectedCandidate.intent}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 <button
                   onClick={() => setSelectedCandidate(null)}
-                  className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+                  className="p-1 rounded-full text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
                 >
                   <X className="w-5 h-5" />
                 </button>
               </div>
 
-              <p className="text-xs text-slate-600 line-clamp-2 bg-slate-50 p-2.5 rounded-xl">
-                "{selectedCandidate.bio}"
-              </p>
+              {selectedCandidate.bio && (
+                <p className="text-xs text-slate-600 line-clamp-2 bg-slate-50 p-2.5 rounded-xl">
+                  "{selectedCandidate.bio}"
+                </p>
+              )}
 
               {/* Action Buttons inside map popup */}
               <div className="flex items-center gap-2 pt-1">
                 <button
                   onClick={() => {
                     onWaveCandidate(selectedCandidate);
-                    alert(`¡Le enviaste un saludo 👋 a ${selectedCandidate.name}!`);
+                    showNotification(`¡Le enviaste un saludo 👋 a ${selectedCandidate.name}!`);
+                    setSelectedCandidate(null);
                   }}
-                  className="p-3 bg-amber-50 text-amber-600 rounded-xl hover:bg-amber-100 active:scale-95 transition-all text-sm font-bold flex items-center justify-center gap-1.5"
+                  className="p-3 bg-amber-50 text-amber-600 rounded-xl hover:bg-amber-100 active:scale-95 transition-all text-sm font-bold flex items-center justify-center gap-1.5 cursor-pointer"
                   title="Saludar"
                 >
                   <span className="text-lg">👋</span>
@@ -558,9 +533,10 @@ export const MapaTab: React.FC<MapaTabProps> = ({
                 <button
                   onClick={() => {
                     onLikeCandidate(selectedCandidate);
+                    showNotification(`¡Le diste Me Gusta ❤️ a ${selectedCandidate.name}!`);
                     setSelectedCandidate(null);
                   }}
-                  className="flex-1 py-3 bg-rose-50 text-[#FF3B6F] font-bold rounded-xl hover:bg-rose-100 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5"
+                  className="flex-1 py-3 bg-rose-50 text-[#FF3B6F] font-bold rounded-xl hover:bg-rose-100 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <Heart className="w-4 h-4 fill-[#FF3B6F]" />
                   Dar Like
@@ -571,7 +547,7 @@ export const MapaTab: React.FC<MapaTabProps> = ({
                     onSelectCandidateForChat(selectedCandidate);
                     setSelectedCandidate(null);
                   }}
-                  className="flex-1 py-3 bg-[#00AEF0] text-white font-bold rounded-xl shadow-md shadow-sky-200 hover:bg-sky-500 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5"
+                  className="flex-1 py-3 bg-[#00AEF0] text-white font-bold rounded-xl shadow-md shadow-sky-200 hover:bg-sky-500 active:scale-95 transition-all text-sm flex items-center justify-center gap-1.5 cursor-pointer"
                 >
                   <MessageCircle className="w-4 h-4" />
                   Chatear

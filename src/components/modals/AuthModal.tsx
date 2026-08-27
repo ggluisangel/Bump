@@ -1,14 +1,41 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Heart, Mail, Lock, User, MapPin, Briefcase, Calendar, Sparkles, Check, AlertCircle, Loader2, KeyRound, ShieldAlert, Globe } from 'lucide-react';
-import { api, AuthUser, RegisterPayload } from '../../services/api';
-import { LovviLogo } from '../LovviLogo';
+import {
+  X,
+  Heart,
+  Mail,
+  Lock,
+  User,
+  Calendar,
+  Sparkles,
+  Check,
+  AlertCircle,
+  Loader2,
+  Globe,
+  Server,
+  Settings2,
+  Activity,
+  RefreshCw,
+  ArrowRight,
+  Database
+} from 'lucide-react';
+import {
+  api,
+  AuthUser,
+  RegisterPayload,
+  getApiBaseUrl,
+  setApiBaseUrl,
+  isDirectBackendMode,
+  setDirectBackendMode,
+  DEFAULT_BACKEND_URL
+} from '../../services/api';
 
 interface AuthModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: (user: AuthUser) => void;
   initialMode?: 'login' | 'register';
+  canClose?: boolean;
 }
 
 const AVAILABLE_INTERESTS = [
@@ -29,11 +56,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   onClose,
   onSuccess,
   initialMode = 'login',
+  canClose = true,
 }) => {
   const [mode, setMode] = useState<'login' | 'register' | 'forgot'>(initialMode);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  // Backend Config State
+  const [backendUrl, setBackendUrlState] = useState<string>(getApiBaseUrl());
+  const [isDirect, setIsDirect] = useState<boolean>(isDirectBackendMode());
+  const [showBackendConfig, setShowBackendConfig] = useState(false);
+  const [pingStatus, setPingStatus] = useState<{ testing: boolean; connected?: boolean; latency?: number; message?: string } | null>(null);
 
   // Login Form
   const [loginEmail, setLoginEmail] = useState('');
@@ -46,8 +80,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   const [regAge, setRegAge] = useState<number>(24);
   const [regGender, setRegGender] = useState('Mujer');
   const [regCity, setRegCity] = useState('La Habana');
+  const [regCountry, setRegCountry] = useState('Cuba');
+  const [regCountryCode, setRegCountryCode] = useState('CU');
+  const [regFlagEmoji, setRegFlagEmoji] = useState('🇨🇺');
   const [regOccupation, setRegOccupation] = useState('Diseñadora');
-  const [regBio, setRegBio] = useState('¡Hola! Me encanta viajar, la música y conocer personas auténticas ✨');
+  const [regBio, setRegBio] = useState('¡Hola! Buscando conectar de verdad ✨');
   const [regGoal, setRegGoal] = useState('Tener una relación');
   const [regInterests, setRegInterests] = useState<string[]>(['☕ Cafés', '✈️ Viajes', '🏖️ Playas']);
   const [regLat, setRegLat] = useState<number>(23.1136);
@@ -58,7 +95,43 @@ export const AuthModal: React.FC<AuthModalProps> = ({
   // Forgot Password Form
   const [forgotEmail, setForgotEmail] = useState('');
 
-  if (!isOpen) return null;
+  useEffect(() => {
+    if (isOpen) {
+      // Auto test backend connection on mount
+      handleTestBackend();
+    }
+  }, [isOpen]);
+
+  const handleTestBackend = async (urlToTest?: string) => {
+    const target = urlToTest || backendUrl;
+    setPingStatus({ testing: true });
+    try {
+      const res = await api.testConnection(target);
+      setPingStatus({
+        testing: false,
+        connected: res.success,
+        latency: res.latencyMs,
+        message: res.message,
+      });
+    } catch (err: any) {
+      setPingStatus({
+        testing: false,
+        connected: false,
+        message: err.message || 'Error de conexión',
+      });
+    }
+  };
+
+  const handleSaveBackendUrl = (newUrl: string) => {
+    setBackendUrlState(newUrl);
+    setApiBaseUrl(newUrl);
+    handleTestBackend(newUrl);
+  };
+
+  const handleToggleDirectMode = (direct: boolean) => {
+    setIsDirect(direct);
+    setDirectBackendMode(direct);
+  };
 
   const handleGetLocation = () => {
     setLocating(true);
@@ -69,18 +142,18 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           setRegLat(position.coords.latitude);
           setRegLng(position.coords.longitude);
           setLocating(false);
-          setSuccessMsg('📍 Ubicación GPS detectada correctamente.');
+          setSuccessMsg('📍 Ubicación GPS detectada.');
           setTimeout(() => setSuccessMsg(null), 3000);
         },
         () => {
           setLocating(false);
-          setError('No se pudo obtener la ubicación GPS automática. Se usarán coordenadas predeterminadas.');
+          setError('No se pudo obtener la ubicación GPS automática.');
         },
         { timeout: 8000 }
       );
     } else {
       setLocating(false);
-      setError('Geolocalización no soportada en este navegador.');
+      setError('Geolocalización no soportada.');
     }
   };
 
@@ -100,7 +173,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
 
     try {
-      const res = await api.login(loginEmail, loginPassword);
+      const res = await api.login(loginEmail.trim(), loginPassword);
       if (res.success && res.user) {
         onSuccess(res.user);
         onClose();
@@ -108,26 +181,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         setError(res.message || 'Error al iniciar sesión.');
       }
     } catch (err: any) {
-      setError(err.message || 'Credenciales inválidas.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickDemoLogin = async (email: string, pass: string) => {
-    setLoginEmail(email);
-    setLoginPassword(pass);
-    setError(null);
-    setLoading(true);
-
-    try {
-      const res = await api.login(email, pass);
-      if (res.success && res.user) {
-        onSuccess(res.user);
-        onClose();
-      }
-    } catch (err: any) {
-      setError(err.message || 'Error en inicio demo.');
+      setError(err.message || 'No se pudo conectar con el servidor. Revisa la URL del backend.');
     } finally {
       setLoading(false);
     }
@@ -139,24 +193,27 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
 
     if (regAge < 18) {
-      setError('Debes ser mayor de 18 años para registrarte en Lovvi.');
+      setError('Debes ser mayor de 18 años para registrarte.');
       setLoading(false);
       return;
     }
 
     if (regPassword.length < 6) {
-      setError('La contraseña debe tener un mínimo de 6 caracteres.');
+      setError('La contraseña debe tener al menos 6 caracteres.');
       setLoading(false);
       return;
     }
 
     const payload: RegisterPayload = {
-      name: regName,
-      email: regEmail,
+      name: regName.trim(),
+      email: regEmail.trim(),
       password: regPassword,
       age: regAge,
       gender: regGender,
       city: regCity,
+      country: regCountry,
+      countryCode: regCountryCode,
+      flagEmoji: regFlagEmoji,
       occupation: regOccupation,
       bio: regBio,
       photos: [regPhotoUrl],
@@ -187,7 +244,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     setLoading(true);
 
     try {
-      const res = await api.resetPassword(forgotEmail);
+      const res = await api.resetPassword(forgotEmail.trim());
       setSuccessMsg(res.message || 'Instrucciones enviadas con éxito.');
       setTimeout(() => {
         setMode('login');
@@ -200,6 +257,8 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     }
   };
 
+  if (!isOpen) return null;
+
   return (
     <div className="fixed inset-0 z-50 bg-black/65 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
       <motion.div
@@ -210,12 +269,15 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       >
         {/* Top Header Decoration */}
         <div className="bg-gradient-to-r from-[#00AEF0] via-[#38C6F4] to-[#FF3B6F] p-5 text-white relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/20 hover:bg-black/30 backdrop-blur-md flex items-center justify-center text-white transition-all active:scale-95"
-          >
-            <X className="w-5 h-5" />
-          </button>
+          {canClose && (
+            <button
+              onClick={onClose}
+              className="absolute top-4 right-4 w-9 h-9 rounded-full bg-black/20 hover:bg-black/30 backdrop-blur-md flex items-center justify-center text-white transition-all active:scale-95 cursor-pointer"
+              title="Cerrar"
+            >
+              <X className="w-5 h-5" />
+            </button>
+          )}
 
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-white/20 backdrop-blur-md flex items-center justify-center border border-white/30 shadow-md">
@@ -224,11 +286,11 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             <div>
               <div className="text-2xl font-black tracking-tight flex items-center gap-1.5">
                 <span>lovvi</span>
-                <span className="text-xs px-2 py-0.5 bg-white/25 rounded-full font-semibold">Citas</span>
+                <span className="text-xs px-2 py-0.5 bg-white/25 rounded-full font-semibold">Live Backend</span>
               </div>
               <p className="text-xs text-white/90 font-medium">
-                {mode === 'login' && 'Inicia sesión para conectar con personas cerca de ti'}
-                {mode === 'register' && 'Crea tu perfil y encuentra a tu persona ideal'}
+                {mode === 'login' && 'Accede con tu cuenta real de Lovvi'}
+                {mode === 'register' && 'Crea tu perfil y conecta en tiempo real'}
                 {mode === 'forgot' && 'Recupera el acceso a tu cuenta'}
               </p>
             </div>
@@ -238,7 +300,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           <div className="flex bg-black/20 p-1 rounded-2xl mt-4 backdrop-blur-md border border-white/20">
             <button
               onClick={() => { setMode('login'); setError(null); }}
-              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                 mode === 'login' ? 'bg-white text-slate-900 shadow-sm' : 'text-white/80 hover:text-white'
               }`}
             >
@@ -246,7 +308,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
             </button>
             <button
               onClick={() => { setMode('register'); setError(null); }}
-              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all ${
+              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
                 mode === 'register' ? 'bg-white text-slate-900 shadow-sm' : 'text-white/80 hover:text-white'
               }`}
             >
@@ -255,13 +317,167 @@ export const AuthModal: React.FC<AuthModalProps> = ({
           </div>
         </div>
 
+        {/* Backend Connection Status Bar */}
+        <div className="bg-slate-50 border-b border-slate-200/80 px-4 py-2.5 flex items-center justify-between text-xs">
+          <div className="flex items-center gap-2 overflow-hidden">
+            <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+              pingStatus?.testing ? 'bg-amber-400 animate-pulse' :
+              pingStatus?.connected ? 'bg-emerald-500 shadow-xs shadow-emerald-300' :
+              'bg-rose-500'
+            }`} />
+            <span className="text-[11px] font-bold text-slate-700 truncate max-w-[200px]" title={backendUrl}>
+              {backendUrl.replace(/^https?:\/\//, '')}
+            </span>
+            {pingStatus?.latency !== undefined && (
+              <span className="text-[10px] text-slate-400 font-mono">({pingStatus.latency}ms)</span>
+            )}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => handleTestBackend()}
+              disabled={pingStatus?.testing}
+              className="p-1 text-slate-500 hover:text-[#00AEF0] hover:bg-slate-200/60 rounded-lg transition-colors cursor-pointer"
+              title="Probar conexión"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${pingStatus?.testing ? 'animate-spin text-[#00AEF0]' : ''}`} />
+            </button>
+            <button
+              type="button"
+              onClick={() => setShowBackendConfig(!showBackendConfig)}
+              className="px-2 py-1 bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer transition-colors shadow-2xs"
+            >
+              <Settings2 className="w-3 h-3 text-slate-500" />
+              <span>Servidor</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Expandable Backend Settings */}
+        <AnimatePresence>
+          {showBackendConfig && (
+            <motion.div
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              className="overflow-hidden bg-slate-900 text-white p-4 text-xs space-y-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-slate-200 flex items-center gap-1.5">
+                  <Server className="w-3.5 h-3.5 text-[#00AEF0]" />
+                  Configurar Servidor Backend
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowBackendConfig(false)}
+                  className="text-slate-400 hover:text-white"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-[11px] text-slate-400 block font-medium">URL del Backend API</label>
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    value={backendUrl}
+                    onChange={(e) => setBackendUrlState(e.target.value)}
+                    placeholder="http://18.188.208.45:9000"
+                    className="flex-1 bg-slate-800 border border-slate-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-[#00AEF0] font-mono"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => handleSaveBackendUrl(backendUrl)}
+                    className="px-3 py-1.5 bg-[#00AEF0] hover:bg-[#0092ca] text-white font-bold rounded-xl text-xs transition-colors cursor-pointer"
+                  >
+                    Guardar
+                  </button>
+                </div>
+              </div>
+
+              {/* Presets */}
+              <div className="space-y-1">
+                <span className="text-[10px] text-slate-400 uppercase font-bold tracking-wider block">Servidores Rápidos</span>
+                <div className="flex flex-wrap gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleSaveBackendUrl('http://18.188.208.45:9000')}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-[10px] font-mono text-sky-300 transition-colors"
+                  >
+                    18.188.208.45:9000
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveBackendUrl('http://lovvi.garcia.dpdns.org:9000')}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-[10px] font-mono text-sky-300 transition-colors"
+                  >
+                    lovvi.garcia.dpdns.org
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveBackendUrl('http://localhost:9000')}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-[10px] font-mono text-slate-300 transition-colors"
+                  >
+                    localhost:9000
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleSaveBackendUrl('')}
+                    className="px-2 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg text-[10px] font-mono text-purple-300 transition-colors"
+                  >
+                    Proxy /api
+                  </button>
+                </div>
+              </div>
+
+              {/* Direct vs Proxy Mode */}
+              <div className="pt-2 border-t border-slate-800 flex items-center justify-between">
+                <span className="text-[11px] text-slate-300">Modo de Conexión</span>
+                <div className="flex bg-slate-800 p-0.5 rounded-lg border border-slate-700">
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDirectMode(true)}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                      isDirect ? 'bg-[#00AEF0] text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Directo (Cliente)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleToggleDirectMode(false)}
+                    className={`px-2 py-1 rounded-md text-[10px] font-bold transition-all ${
+                      !isDirect ? 'bg-[#00AEF0] text-white' : 'text-slate-400 hover:text-white'
+                    }`}
+                  >
+                    Proxy Local
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Modal Body */}
-        <div className="p-5 max-h-[75vh] overflow-y-auto">
+        <div className="p-5 max-h-[72vh] overflow-y-auto">
           {/* Alerts */}
           {error && (
-            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium rounded-2xl flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
-              <span>{error}</span>
+            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium rounded-2xl flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 shrink-0 text-rose-500 mt-0.5" />
+              <div className="flex-1">
+                <span>{error}</span>
+                {!pingStatus?.connected && (
+                  <button
+                    type="button"
+                    onClick={() => setShowBackendConfig(true)}
+                    className="block text-[11px] font-bold text-[#00AEF0] hover:underline mt-1 cursor-pointer"
+                  >
+                    ⚙️ Abrir ajustes de conexión al backend
+                  </button>
+                )}
+              </div>
             </div>
           )}
 
@@ -284,7 +500,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={loginEmail}
                     onChange={(e) => setLoginEmail(e.target.value)}
-                    placeholder="ejemplo@lovvi.app"
+                    placeholder="tu.correo@ejemplo.com"
                     className="w-full pl-10 pr-3 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm focus:outline-none focus:border-[#00AEF0] transition-colors"
                   />
                 </div>
@@ -296,7 +512,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   <button
                     type="button"
                     onClick={() => { setMode('forgot'); setError(null); }}
-                    className="text-[11px] text-[#00AEF0] hover:underline font-semibold"
+                    className="text-[11px] text-[#00AEF0] hover:underline font-semibold cursor-pointer"
                   >
                     ¿Olvidaste tu contraseña?
                   </button>
@@ -317,35 +533,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 bg-gradient-to-r from-[#00AEF0] to-[#FF3B6F] text-white font-bold rounded-2xl shadow-lg shadow-sky-200 hover:shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-gradient-to-r from-[#00AEF0] to-[#FF3B6F] text-white font-bold rounded-2xl shadow-lg shadow-sky-200 hover:shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Entrar a Lovvi'}
               </button>
-
-              {/* Quick Demo Logins for Instant Testing */}
-              <div className="pt-3 border-t border-slate-100">
-                <p className="text-[11px] text-slate-400 font-bold uppercase tracking-wider text-center mb-2">
-                  Cuentas de prueba rápida
-                </p>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemoLogin('marian@lovvi.app', 'lovvi123')}
-                    className="p-2.5 bg-slate-50 hover:bg-sky-50 border border-slate-200 hover:border-sky-200 rounded-2xl text-left transition-all group"
-                  >
-                    <span className="text-xs font-bold text-slate-800 group-hover:text-[#00AEF0] block">🇨🇺 Marian, 26</span>
-                    <span className="text-[10px] text-slate-400 block">marian@lovvi.app</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleQuickDemoLogin('admin@lovvi.app', 'admin123')}
-                    className="p-2.5 bg-slate-50 hover:bg-purple-50 border border-slate-200 hover:border-purple-200 rounded-2xl text-left transition-all group"
-                  >
-                    <span className="text-xs font-bold text-slate-800 group-hover:text-purple-600 block">🛡️ Admin Root</span>
-                    <span className="text-[10px] text-slate-400 block">admin@lovvi.app</span>
-                  </button>
-                </div>
-              </div>
             </form>
           )}
 
@@ -402,17 +593,38 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 block">Ciudad</label>
-                  <div className="relative">
-                    <MapPin className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <input
-                      type="text"
-                      required
-                      value={regCity}
-                      onChange={(e) => setRegCity(e.target.value)}
-                      placeholder="Tu ciudad"
-                      className="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    required
+                    value={regCity}
+                    onChange={(e) => setRegCity(e.target.value)}
+                    placeholder="Ciudad"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">País</label>
+                  <input
+                    type="text"
+                    value={regCountry}
+                    onChange={(e) => setRegCountry(e.target.value)}
+                    placeholder="Cuba"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 block">Bandera Emoji</label>
+                  <input
+                    type="text"
+                    value={regFlagEmoji}
+                    onChange={(e) => setRegFlagEmoji(e.target.value)}
+                    placeholder="🇨🇺"
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
+                  />
                 </div>
               </div>
 
@@ -425,57 +637,39 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                     required
                     value={regEmail}
                     onChange={(e) => setRegEmail(e.target.value)}
-                    placeholder="tu.email@lovvi.app"
+                    placeholder="tu.correo@ejemplo.com"
                     className="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 block">Contraseña (≥ 6)</label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <input
-                      type="password"
-                      required
-                      minLength={6}
-                      value={regPassword}
-                      onChange={(e) => setRegPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 block">Ocupación</label>
-                  <div className="relative">
-                    <Briefcase className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
-                    <input
-                      type="text"
-                      value={regOccupation}
-                      onChange={(e) => setRegOccupation(e.target.value)}
-                      placeholder="Tu trabajo o estudio"
-                      className="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
-                    />
-                  </div>
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 block">Contraseña</label>
+                <div className="relative">
+                  <Lock className="w-4 h-4 text-slate-400 absolute left-3 top-3" />
+                  <input
+                    type="password"
+                    required
+                    value={regPassword}
+                    onChange={(e) => setRegPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    className="w-full pl-9 pr-2 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
+                  />
                 </div>
               </div>
 
-              {/* Relationship Goal */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 block">¿Qué estás buscando en Lovvi?</label>
+                <label className="text-xs font-bold text-slate-700 block">Objetivo de relación</label>
                 <div className="grid grid-cols-2 gap-1.5">
                   {RELATIONSHIP_GOALS.map((goal) => (
                     <button
                       type="button"
                       key={goal.label}
                       onClick={() => setRegGoal(goal.label)}
-                      className={`p-2 rounded-xl text-xs font-medium text-left border flex items-center gap-1.5 transition-all ${
+                      className={`p-2 rounded-xl text-xs font-bold border transition-all text-left flex items-center gap-1.5 cursor-pointer ${
                         regGoal === goal.label
-                          ? 'border-[#FF3B6F] bg-rose-50 text-[#FF3B6F] font-bold shadow-sm'
-                          : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                          ? 'bg-[#00AEF0]/10 border-[#00AEF0] text-[#00AEF0]'
+                          : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100'
                       }`}
                     >
                       <span>{goal.icon}</span>
@@ -485,9 +679,19 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 </div>
               </div>
 
-              {/* Bio */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 block">Biografía breve</label>
+                <label className="text-xs font-bold text-slate-700 block">Ocupación</label>
+                <input
+                  type="text"
+                  value={regOccupation}
+                  onChange={(e) => setRegOccupation(e.target.value)}
+                  placeholder="Ej. Fotógrafa, Ingeniero..."
+                  className="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-[#00AEF0]"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-slate-700 block">Biografía</label>
                 <textarea
                   rows={2}
                   value={regBio}
@@ -510,7 +714,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                         type="button"
                         key={tag}
                         onClick={() => toggleInterest(tag)}
-                        className={`text-[11px] px-2.5 py-1 rounded-full border transition-all ${
+                        className={`text-[11px] px-2.5 py-1 rounded-full border transition-all cursor-pointer ${
                           isSelected
                             ? 'bg-[#00AEF0] text-white border-[#00AEF0] font-bold shadow-xs'
                             : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'
@@ -526,7 +730,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               {/* GPS Location detection button */}
               <div className="p-2.5 bg-sky-50/70 border border-sky-100 rounded-2xl flex items-center justify-between">
                 <div>
-                  <span className="text-xs font-bold text-sky-900 block">📍 Coordenadas de Ubicación</span>
+                  <span className="text-xs font-bold text-sky-900 block">📍 Ubicación GPS</span>
                   <span className="text-[10px] text-sky-700">
                     Lat: {regLat.toFixed(3)}, Lng: {regLng.toFixed(3)}
                   </span>
@@ -535,7 +739,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                   type="button"
                   onClick={handleGetLocation}
                   disabled={locating}
-                  className="px-3 py-1.5 bg-white text-[#00AEF0] hover:bg-sky-50 text-xs font-bold rounded-xl border border-sky-200 shadow-xs flex items-center gap-1 active:scale-95"
+                  className="px-3 py-1.5 bg-white text-[#00AEF0] hover:bg-sky-50 text-xs font-bold rounded-xl border border-sky-200 shadow-xs flex items-center gap-1 active:scale-95 cursor-pointer"
                 >
                   {locating ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Globe className="w-3.5 h-3.5" />}
                   <span>Detectar GPS</span>
@@ -545,7 +749,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 bg-gradient-to-r from-[#00AEF0] to-[#FF3B6F] text-white font-bold rounded-2xl shadow-lg shadow-sky-200 hover:shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-gradient-to-r from-[#00AEF0] to-[#FF3B6F] text-white font-bold rounded-2xl shadow-lg shadow-sky-200 hover:shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Completar Registro en Lovvi'}
               </button>
@@ -577,7 +781,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-3 bg-gradient-to-r from-[#00AEF0] to-[#FF3B6F] text-white font-bold rounded-2xl shadow-lg shadow-sky-200 hover:shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-3 bg-gradient-to-r from-[#00AEF0] to-[#FF3B6F] text-white font-bold rounded-2xl shadow-lg shadow-sky-200 hover:shadow-xl active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-70"
               >
                 {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : 'Enviar enlace de recuperación'}
               </button>
@@ -585,7 +789,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
               <button
                 type="button"
                 onClick={() => setMode('login')}
-                className="w-full py-2 text-xs text-slate-500 font-semibold hover:text-slate-800"
+                className="w-full py-2 text-xs text-slate-500 font-semibold hover:text-slate-800 cursor-pointer"
               >
                 Volver a Iniciar Sesión
               </button>

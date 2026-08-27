@@ -1,0 +1,127 @@
+{
+  "users": [
+    {
+      "id": "u_ana_01",
+      "name": "Ana García",
+      "email": "ana@lovvi.app",
+      "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "age": 26,
+      "gender": "Mujer",
+      "city": "La Habana",
+      "country": "Cuba",
+      "flagEmoji": "🇨🇺",
+      "occupation": "Diseñadora Gráfica",
+      "bio": "Amante del arte, la fotografía y el buen café. Busco conocer gente interesante para compartir buenos momentos.",
+      "photos": [
+        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1517841905240-472988babdf9?w=800&auto=format&fit=crop&q=80"
+      ],
+      "interests": [
+        "Arte",
+        "Fotografía",
+        "Café",
+        "Viajes",
+        "Música"
+      ],
+      "relationshipGoal": "Relación seria",
+      "latitude": 23.1136,
+      "longitude": -82.3666,
+      "verified": true,
+      "isGold": false,
+      "likesCount": 142,
+      "createdAt": "2026-08-27T02:21:47.759Z"
+    },
+    {
+      "id": "u_carlos_02",
+      "name": "Carlos Rodríguez",
+      "email": "carlos@lovvi.app",
+      "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "age": 29,
+      "gender": "Hombre",
+      "city": "Miami",
+      "country": "Estados Unidos",
+      "flagEmoji": "🇺🇸",
+      "occupation": "Ingeniero de Software",
+      "bio": "Tech enthusiast, apasionado por el deporte y la playa. ¿Un café o una salida a correr?",
+      "photos": [
+        "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=800&auto=format&fit=crop&q=80",
+        "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=800&auto=format&fit=crop&q=80"
+      ],
+      "interests": [
+        "Tecnología",
+        "Fitness",
+        "Playa",
+        "Gastronomía"
+      ],
+      "relationshipGoal": "Citas casuales",
+      "latitude": 25.7617,
+      "longitude": -80.1918,
+      "verified": true,
+      "isGold": true,
+      "likesCount": 98,
+      "createdAt": "2026-08-27T02:21:47.760Z"
+    },
+    {
+      "id": "u_sofia_03",
+      "name": "Sofía Martínez",
+      "email": "sofia@lovvi.app",
+      "passwordHash": "8d969eef6ecad3c29a3a629280e686cf0c3f5d5a86aff3ca12020c923adc6c92",
+      "age": 24,
+      "gender": "Mujer",
+      "city": "Madrid",
+      "country": "España",
+      "flagEmoji": "🇪🇸",
+      "occupation": "Arquitecta",
+      "bio": "Descubriendo el mundo un viaje a la vez ✈️. Me encanta la buena conversación y la música en vivo.",
+      "photos": [
+        "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=800&auto=format&fit=crop&q=80"
+      ],
+      "interests": [
+        "Arquitectura",
+        "Conciertos",
+        "Viajes",
+        "Vino"
+      ],
+      "relationshipGoal": "Nuevas amistades",
+      "latitude": 40.4168,
+      "longitude": -3.7038,
+      "verified": true,
+      "isGold": false,
+      "likesCount": 215,
+      "createdAt": "2026-08-27T02:21:47.760Z"
+    },
+    {
+      "id": "u_1787797312882",
+      "name": "Tester Remote",
+      "email": "tester_remote@lovvi.app",
+      "passwordHash": "a109e36947ad56de1dca1cc49f0ef8ac9ad9a7b1aa0df41fb3c4cb73c1ff01ea",
+      "age": 28,
+      "gender": "Hombre",
+      "city": "Madrid",
+      "country": "Cuba",
+      "flagEmoji": "🇨🇺",
+      "occupation": "Profesional",
+      "bio": "¡Hola! Estoy usando Lovvi para conectar con personas increíbles.",
+      "photos": [
+        "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=800&auto=format&fit=crop&q=80"
+      ],
+      "interests": [
+        "Música",
+        "Viajes",
+        "Amistad"
+      ],
+      "relationshipGoal": "Conocer gente",
+      "latitude": 23.1136,
+      "longitude": -82.3666,
+      "verified": true,
+      "isGold": false,
+      "likesCount": 0,
+      "createdAt": "2026-08-27T02:21:52.883Z"
+    }
+  ],
+  "swipes": [],
+  "matches": [],
+  "messages": [],
+  "reports": [],
+  "visits": []
+}

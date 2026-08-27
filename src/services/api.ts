@@ -1,4 +1,4 @@
-// Lovvi API Client Layer connected to /api/* backend and remote services
+// Lovvi API Client Layer with Direct Backend & Proxy Support
 
 export interface AuthUser {
   id: string;
@@ -40,17 +40,23 @@ export interface RegisterPayload {
   relationshipGoal: string;
   latitude: number;
   longitude: number;
+  country?: string;
+  countryCode?: string;
+  flagEmoji?: string;
 }
 
 export interface AdminStats {
-  users_count: number;
-  matches_count: number;
-  messages_count: number;
-  reports_count: number;
-  pending_reports_count: number;
-  verified_users_count: number;
-  banned_users_count: number;
-  active_boosts: number;
+  totalUsers?: number;
+  activeMatches?: number;
+  pendingReports?: number;
+  activeConversations?: number;
+  boostActive?: boolean;
+  backendStatus?: string;
+  remoteBackendUrl?: string;
+  users_count?: number;
+  matches_count?: number;
+  messages_count?: number;
+  reports_count?: number;
 }
 
 export interface AdminReport {
@@ -64,6 +70,50 @@ export interface AdminReport {
 
 const TOKEN_KEY = 'lovvi_auth_token';
 const USER_KEY = 'lovvi_auth_user';
+const BACKEND_URL_KEY = 'lovvi_backend_url';
+const DIRECT_MODE_KEY = 'lovvi_direct_backend_mode';
+
+const metaEnv = typeof import.meta !== 'undefined' ? (import.meta as Record<string, any>).env || {} : {};
+const ENV_BACKEND = (
+  metaEnv.VITE_REMOTE_BACKEND ||
+  metaEnv.REMOTE_BACKEND ||
+  'http://18.188.208.45:9000'
+).replace(/\/+$/, '');
+
+export const DEFAULT_BACKEND_URL = ENV_BACKEND;
+
+export function getApiBaseUrl(): string {
+  try {
+    const saved = localStorage.getItem(BACKEND_URL_KEY);
+    if (saved !== null) return saved;
+  } catch {}
+  return DEFAULT_BACKEND_URL;
+}
+
+export function setApiBaseUrl(url: string) {
+  try {
+    localStorage.setItem(BACKEND_URL_KEY, url.trim());
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+export function isDirectBackendMode(): boolean {
+  try {
+    const val = localStorage.getItem(DIRECT_MODE_KEY);
+    return val === null ? true : val === 'true';
+  } catch {
+    return true;
+  }
+}
+
+export function setDirectBackendMode(direct: boolean) {
+  try {
+    localStorage.setItem(DIRECT_MODE_KEY, String(direct));
+  } catch (err) {
+    console.error(err);
+  }
+}
 
 export function getStoredToken(): string | null {
   try {
@@ -106,6 +156,19 @@ export function setStoredUser(user: AuthUser | null) {
   }
 }
 
+// Build target URL based on direct vs proxy mode
+function buildTargetUrl(endpoint: string, forceDirect = false): string {
+  const cleanEndpoint = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+  const baseUrl = getApiBaseUrl().replace(/\/+$/, '');
+  const isDirect = forceDirect || isDirectBackendMode();
+
+  if (isDirect && baseUrl) {
+    return `${baseUrl}${cleanEndpoint}`;
+  }
+  return cleanEndpoint;
+}
+
+// Robust request handler with direct client call and automatic fallback
 async function request<T = any>(endpoint: string, options: RequestInit = {}): Promise<T> {
   const token = getStoredToken();
   const user = getStoredUser();
@@ -122,19 +185,86 @@ async function request<T = any>(endpoint: string, options: RequestInit = {}): Pr
     headers['x-user-email'] = user.email;
   }
 
-  const res = await fetch(endpoint, {
-    ...options,
-    headers,
-  });
+  // 1. Try target URL (Direct or configured)
+  const primaryUrl = buildTargetUrl(endpoint);
+  
+  try {
+    const res = await fetch(primaryUrl, {
+      ...options,
+      headers,
+    });
 
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    throw new Error(data.message || data.error || `Error ${res.status}: ${res.statusText}`);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.message || data.error || `Error ${res.status}: ${res.statusText}`);
+    }
+    return data;
+  } catch (err: any) {
+    // If direct fetch failed (e.g. Mixed Content, CORS, or connection refused), attempt local proxy fallback if direct was used
+    if (primaryUrl.startsWith('http://') || primaryUrl.startsWith('https://')) {
+      const fallbackUrl = endpoint.startsWith('/') ? endpoint : `/${endpoint}`;
+      try {
+        const fallbackRes = await fetch(fallbackUrl, {
+          ...options,
+          headers,
+        });
+        const fallbackData = await fallbackRes.json().catch(() => ({}));
+        if (!fallbackRes.ok) {
+          throw new Error(fallbackData.message || fallbackData.error || `Error ${fallbackRes.status}`);
+        }
+        return fallbackData;
+      } catch (fallbackErr: any) {
+        throw new Error(err.message || 'Error de conexión con el backend.');
+      }
+    }
+    throw err;
   }
-  return data;
 }
 
 export const api = {
+  // Connection tester
+  async testConnection(customUrl?: string): Promise<{ success: boolean; latencyMs: number; message: string; details?: any }> {
+    const targetBase = (customUrl || getApiBaseUrl()).replace(/\/+$/, '');
+    const startTime = Date.now();
+    
+    // Try pinging endpoint
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4000);
+      
+      const testUrl = `${targetBase}/api/discover`;
+      const res = await fetch(testUrl, {
+        method: 'GET',
+        headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
+      });
+      clearTimeout(timeout);
+      const latencyMs = Date.now() - startTime;
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        return {
+          success: true,
+          latencyMs,
+          message: `Conectado exitosamente (${latencyMs}ms)`,
+          details: data,
+        };
+      }
+      return {
+        success: false,
+        latencyMs,
+        message: `Servidor respondió con código ${res.status}: ${res.statusText}`,
+      };
+    } catch (err: any) {
+      const latencyMs = Date.now() - startTime;
+      return {
+        success: false,
+        latencyMs,
+        message: err.name === 'AbortError' ? 'Tiempo de espera agotado (Timeout)' : (err.message || 'No se pudo conectar al servidor.'),
+      };
+    }
+  },
+
   // Auth
   async register(payload: RegisterPayload) {
     const res = await request<{ success: boolean; token: string; user: AuthUser; message: string }>('/api/auth/register', {
@@ -149,7 +279,7 @@ export const api = {
   async login(email: string, password: string) {
     const res = await request<{ success: boolean; token: string; user: AuthUser; message?: string }>('/api/auth/login', {
       method: 'POST',
-      body: JSON.stringify({ email, password }),
+      body: JSON.stringify({ email: email.trim(), password }),
     });
     if (res.token) setStoredToken(res.token);
     if (res.user) setStoredUser(res.user);
@@ -157,14 +287,21 @@ export const api = {
   },
 
   async getMe() {
-    return request<{ success: boolean; user: AuthUser }>('/api/auth/me');
+    return request<{ success: boolean; user: AuthUser }>('/api/users/me').catch(() =>
+      request<{ success: boolean; user: AuthUser }>('/api/auth/me')
+    );
   },
 
   async updateProfile(updates: Partial<AuthUser>) {
-    const res = await request<{ success: boolean; user: AuthUser }>('/api/users/profile', {
+    const res = await request<{ success: boolean; user: AuthUser }>('/api/users/me', {
       method: 'PUT',
       body: JSON.stringify(updates),
-    });
+    }).catch(() =>
+      request<{ success: boolean; user: AuthUser }>('/api/users/profile', {
+        method: 'PUT',
+        body: JSON.stringify(updates),
+      })
+    );
     if (res.user) setStoredUser(res.user);
     return res;
   },
@@ -192,10 +329,15 @@ export const api = {
   },
 
   async swipe(targetId: string, direction: 'left' | 'right' | 'up') {
-    return request<{ success: boolean; isMatch: boolean; message: string }>('/api/features/swipe', {
+    return request<{ success: boolean; isMatch: boolean; message: string }>('/api/swipes', {
       method: 'POST',
       body: JSON.stringify({ targetId, direction }),
-    });
+    }).catch(() =>
+      request<{ success: boolean; isMatch: boolean; message: string }>('/api/features/swipe', {
+        method: 'POST',
+        body: JSON.stringify({ targetId, direction }),
+      })
+    );
   },
 
   async rewind() {
@@ -255,14 +397,27 @@ export const api = {
 
   // Conversations & Messages
   async getConversations() {
-    return request<{ conversations: any[] }>('/api/conversations');
+    return request<{ conversations?: any[]; matches?: any[] }>('/api/matches').catch(() =>
+      request<{ conversations: any[] }>('/api/conversations')
+    );
+  },
+
+  async getMessages(matchId: string) {
+    return request<{ messages: any[] }>(`/api/messages/${matchId}`).catch(() =>
+      request<{ messages: any[] }>(`/api/conversations/${matchId}/messages`)
+    );
   },
 
   async sendMessage(conversationId: string, text: string, type?: string, extra?: any) {
-    return request<{ success: boolean; message: any; conversation: any }>(`/api/conversations/${conversationId}/messages`, {
+    return request<{ success: boolean; message: any; conversation: any }>(`/api/messages/${conversationId}`, {
       method: 'POST',
       body: JSON.stringify({ text, type, ...extra }),
-    });
+    }).catch(() =>
+      request<{ success: boolean; message: any; conversation: any }>(`/api/conversations/${conversationId}/messages`, {
+        method: 'POST',
+        body: JSON.stringify({ text, type, ...extra }),
+      })
+    );
   },
 
   async markConversationRead(conversationId: string) {
@@ -281,7 +436,7 @@ export const api = {
     conversationHistory: any[];
     lastUserMessage: string;
   }) {
-    return request<{ reply: string; source: string }>('/api/chat/reply', {
+    return request<{ reply: string; source: string }>('/api/chat/ai-reply', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

@@ -117,90 +117,102 @@ export const LikesTab: React.FC<LikesTabProps> = ({
 
       {/* 2x2 Grid of Blurred Cards matching IMG_1293.png */}
       <div className="p-4">
-        <div className="grid grid-cols-2 gap-3.5">
-          {likesList.map((item, idx) => {
-            const isBlurred = !isGold && item.blurred;
+        {likesList.length === 0 ? (
+          <div className="bg-white rounded-3xl p-8 text-center border border-slate-100 shadow-sm flex flex-col items-center justify-center space-y-3 my-4">
+            <div className="w-16 h-16 rounded-full bg-amber-50 flex items-center justify-center text-amber-500">
+              <Heart className="w-8 h-8 fill-amber-400/20 text-amber-500" />
+            </div>
+            <h3 className="font-bold text-slate-800 text-base">Aún no tienes likes</h3>
+            <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
+              Tus likes recibidos en tiempo real aparecerán aquí cuando otros usuarios se interesen en tu perfil.
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 gap-3.5">
+            {likesList.map((item, idx) => {
+              const isBlurred = !isGold && item.blurred;
 
-            return (
-              <motion.div
-                key={item.id}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-                onClick={() => handleCardClick(item)}
-                className="relative aspect-[3/4.2] rounded-3xl overflow-hidden shadow-md bg-slate-800 cursor-pointer border border-slate-200/60 group"
-              >
-                {/* Profile Photo (blurred or clear if Gold) */}
-                <img
-                  src={item.candidate.photos[0]}
-                  alt={item.candidate.name}
-                  className={`w-full h-full object-cover transition-all duration-300 ${
-                    isBlurred ? 'filter blur-xl scale-125 opacity-80' : 'filter-none scale-100 opacity-100'
-                  }`}
-                  referrerPolicy="no-referrer"
-                />
+              return (
+                <motion.div
+                  key={item.id}
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.98 }}
+                  onClick={() => handleCardClick(item)}
+                  className="relative aspect-[3/4.2] rounded-3xl overflow-hidden shadow-md bg-slate-800 cursor-pointer border border-slate-200/60 group"
+                >
+                  {/* Profile Photo (blurred or clear if Gold) */}
+                  <img
+                    src={item.candidate.photos[0]}
+                    alt={item.candidate.name}
+                    className={`w-full h-full object-cover transition-all duration-300 ${
+                      isBlurred ? 'filter blur-xl scale-125 opacity-80' : 'filter-none scale-100 opacity-100'
+                    }`}
+                    referrerPolicy="no-referrer"
+                  />
 
-                {/* Dark Vignette Overlay */}
-                <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80 pointer-events-none" />
+                  {/* Dark Vignette Overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-black/80 pointer-events-none" />
 
-                {/* Center "Toca para revelar" on first cards */}
-                {isBlurred && idx === 0 && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center text-white z-10">
-                    <span className="font-bold text-sm tracking-tight drop-shadow-md mb-2">
-                      Toca para revelar
-                    </span>
-                    <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center animate-bounce">
-                      <span className="text-xl">👆</span>
+                  {/* Center "Toca para revelar" on first cards */}
+                  {isBlurred && idx === 0 && (
+                    <div className="absolute inset-0 flex flex-col items-center justify-center p-3 text-center text-white z-10">
+                      <span className="font-bold text-sm tracking-tight drop-shadow-md mb-2">
+                        Toca para revelar
+                      </span>
+                      <div className="w-10 h-10 rounded-full bg-white/20 backdrop-blur-md flex items-center justify-center animate-bounce">
+                        <span className="text-xl">👆</span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Lock icon badge if locked & not card 0 */}
+                  {isBlurred && idx > 0 && (
+                    <div className="absolute inset-0 flex items-center justify-center z-10 opacity-70 group-hover:opacity-100 transition-opacity">
+                      <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-amber-300 border border-white/20">
+                        <Lock className="w-5 h-5" />
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Bottom Floating Pill with Category Tag and Mini Avatar */}
+                  <div className="absolute bottom-3 inset-x-3 z-10">
+                    <div className="inline-flex items-center gap-1.5 bg-amber-200/90 backdrop-blur-md px-2.5 py-1 rounded-full text-xs font-bold text-slate-900 shadow-md border border-white/40">
+                      <span>{item.interestTag || 'Nuevo Like'}</span>
+                      <div className="w-4 h-4 rounded-full overflow-hidden border border-white">
+                        <img
+                          src={item.candidate.photos[0]}
+                          alt="thumb"
+                          className="w-full h-full object-cover"
+                          referrerPolicy="no-referrer"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Horizontal Story / Verification indicators */}
+                    <div className="flex items-center justify-between mt-2 px-0.5">
+                      <div className="h-1 w-12 bg-white/60 rounded-full" />
+                      <div className="flex items-center gap-1">
+                        {item.candidate.verified && (
+                          <span className="w-3.5 h-3.5 rounded-full bg-[#00AEF0] flex items-center justify-center text-white text-[9px]">
+                            <Check className="w-2.5 h-2.5 stroke-[3]" />
+                          </span>
+                        )}
+                        <span className="w-2 h-2 rounded-full bg-emerald-400" />
+                      </div>
                     </div>
                   </div>
-                )}
 
-                {/* Lock icon badge if locked & not card 0 */}
-                {isBlurred && idx > 0 && (
-                  <div className="absolute inset-0 flex items-center justify-center z-10 opacity-70 group-hover:opacity-100 transition-opacity">
-                    <div className="w-10 h-10 rounded-full bg-black/40 backdrop-blur-md flex items-center justify-center text-amber-300 border border-white/20">
-                      <Lock className="w-5 h-5" />
+                  {/* If unlocked with Gold, show Name & Age directly */}
+                  {!isBlurred && (
+                    <div className="absolute top-2.5 left-2.5 z-10 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg text-white text-xs font-bold">
+                      {item.candidate.name}, {item.candidate.age} {item.candidate.flagEmoji}
                     </div>
-                  </div>
-                )}
-
-                {/* Bottom Floating Pill with Category Tag and Mini Avatar */}
-                <div className="absolute bottom-3 inset-x-3 z-10">
-                  <div className="inline-flex items-center gap-1.5 bg-amber-200/90 backdrop-blur-md px-2.5 py-1 rounded-full text-xs font-bold text-slate-900 shadow-md border border-white/40">
-                    <span>{item.interestTag}</span>
-                    <div className="w-4 h-4 rounded-full overflow-hidden border border-white">
-                      <img
-                        src={item.candidate.photos[0]}
-                        alt="thumb"
-                        className="w-full h-full object-cover"
-                        referrerPolicy="no-referrer"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Horizontal Story / Verification indicators */}
-                  <div className="flex items-center justify-between mt-2 px-0.5">
-                    <div className="h-1 w-12 bg-white/60 rounded-full" />
-                    <div className="flex items-center gap-1">
-                      {item.candidate.verified && (
-                        <span className="w-3.5 h-3.5 rounded-full bg-[#00AEF0] flex items-center justify-center text-white text-[9px]">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" />
-                        </span>
-                      )}
-                      <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                    </div>
-                  </div>
-                </div>
-
-                {/* If unlocked with Gold, show Name & Age directly */}
-                {!isBlurred && (
-                  <div className="absolute top-2.5 left-2.5 z-10 bg-black/50 backdrop-blur-md px-2 py-0.5 rounded-lg text-white text-xs font-bold">
-                    {item.candidate.name}, {item.candidate.age} {item.candidate.flagEmoji}
-                  </div>
-                )}
-              </motion.div>
-            );
-          })}
-        </div>
+                  )}
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Floating Bottom Sticky CTA matching IMG_1293.png */}
